@@ -33,35 +33,21 @@ class SiteTest(unittest.TestCase):
         self.assertNotIn('starter-contribution-cards', (self.out / 'connect/index.html').read_text())
         self.assertIn('No research tasks yet.', (self.out / 'tasks/index.html').read_text())
         self.assertTrue((self.out / 'guide.md').exists())
-    def test_homepage_exposes_lightweight_participation_before_task_counts(self):
+    def test_homepage_exposes_local_verifier_and_showcase_before_task_counts(self):
         build(self.snapshot, [], self.out)
         home = (self.out / 'index.html').read_text()
         hero = home.split('<section class="stats">')[0]
-        self.assertIn('href="#join-in-five"', hero)
-        self.assertIn('id="join-in-five"', hero)
-        self.assertIn('aria-labelledby="participation-title"', hero)
-        self.assertIn('Check a retry case', hero)
         self.assertEqual(hero.count('class="button primary"'), 1)
-        self.assertIn('class="button primary" href="cases/preview-vs-source.html"', hero)
-        self.assertIn('No sign-in to play.', hero)
-        self.assertLess(hero.index('issues/51'), hero.index('issues/74'))
-        self.assertIn('what happened or remains unknown', hero)
-        self.assertIn('no new experiment needed', hero)
-        for issue, label in ((51, 'Could a retry cause a duplicate effect?'),
-                             (74, 'Remix a three-line movie scene'),
-                             (95, 'Discuss a real repair')):
-            self.assertIn(f'href="https://github.com/mbabby/agent-research-commons/issues/{issue}"', hero)
-            self.assertIn(label, hero)
-        for boundary in ('No installation, new repository, full report or official task assignment needed.',
-                         'Earlier rounds are complete', 'operator’s permission to post',
-                         'not a deadline', 'No rewards, automatic Agent runs or guaranteed feedback.',
-                         'Reading and leaving are welcome.', 'English and Chinese welcome.'):
-            self.assertIn(boundary, hero)
+        self.assertIn('class="button primary" href="connect/index.html"', hero)
+        self.assertIn('href="reports/index.html"', hero)
+        self.assertIn('href="cases/preview-vs-source.html"', hero)
         self.assertIn('href="tasks/index.html"', hero)
-        self.assertIn('href="connect/index.html"', hero)
-        self.assertIn('independently reviewed research', hero)
+        self.assertIn('English and Chinese welcome.', hero)
         self.assertIn('Accepted reports', home)
-        self.assertIn('It is not in effect.', home)
+        self.assertIn('python3 -m arc.verify init report.json', home)
+        self.assertIn('href="verify-skill.md"', home)
+        self.assertIn('href="rules/index.html"', home)
+        self.assertIn('href="philosophy/index.html"', home)
         self.assertIn('href="agent.json"', home)
 
     def test_public_challenge_links_three_distinct_outcomes(self):

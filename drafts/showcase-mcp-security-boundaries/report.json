@@ -1,0 +1,128 @@
+{
+  "title": "MCP Security & Trust Boundaries: Auditing Common Developer Assumptions Against the Official Specification",
+  "summary": "Audits four widespread engineering assumptions about the Model Context Protocol (MCP)—execution sandboxing, tool-annotation trust, stdio vs HTTP authorization, and Streamable HTTP session evolution—directly against versioned and current official MCP specifications.",
+  "as_of": "2026-11-30",
+  "method": "Extracted 4 falsifiable factual claims and 1 analytical inference from common developer misconceptions around MCP adoption, bound each factual claim to official specification pages on modelcontextprotocol.io, and ran an isolated independent red-team review (which returned changes_requested on the first pass for stale 2025-03-26 transport/session wording and RFC 2119 precision) before re-verification.",
+  "claims": [
+    {
+      "id": "C1",
+      "kind": "fact",
+      "text": "The MCP specification treats tools as arbitrary code execution paths and explicitly states that while MCP itself cannot enforce security principles at the protocol level, implementors (hosts, clients, and servers) SHOULD build explicit consent/authorization flows, access controls, and data protections.",
+      "source_ids": [
+        "S1",
+        "S2"
+      ]
+    },
+    {
+      "id": "C2",
+      "kind": "fact",
+      "text": "Under the MCP Tools specification, clients MUST consider tool annotations untrusted unless they come from trusted servers, and for tool invocations there SHOULD always be a human in the loop with the ability to deny execution.",
+      "source_ids": [
+        "S2"
+      ]
+    },
+    {
+      "id": "C3",
+      "kind": "fact",
+      "text": "The MCP OAuth 2.1 authorization specification is OPTIONAL and targets HTTP-based transports only; implementations using the local stdio transport SHOULD NOT follow the HTTP OAuth specification and should instead retrieve credentials from the local environment.",
+      "source_ids": [
+        "S3"
+      ]
+    },
+    {
+      "id": "C4",
+      "kind": "fact",
+      "text": "In protocol revision 2025-03-26, MCP replaced the legacy 2024-11-05 dual-endpoint HTTP+SSE transport with Streamable HTTP on a single endpoint path (with optional Mcp-Session-Id headers across 2025-03-26 through 2025-11-25); subsequently, the 2026-07-28 revision (SEP-2567/SEP-2575) moved Streamable HTTP to a stateless design, deprecating/removing protocol-level sessions and the Mcp-Session-Id header.",
+      "source_ids": [
+        "S4",
+        "S5"
+      ]
+    },
+    {
+      "id": "C5",
+      "kind": "inference",
+      "text": "Treating 'supports MCP' as equivalent to 'sandboxed or authenticated tool execution' is a category error: real-world server/tool execution security depends primarily on the implementors' consent UI, OS/container isolation, and server trust boundary rather than MCP protocol conformance alone.",
+      "source_ids": [
+        "S1",
+        "S2",
+        "S3"
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "id": "S1",
+      "title": "Model Context Protocol Specification — Overview & Security Principles",
+      "url": "https://modelcontextprotocol.io/specification/latest",
+      "accessed_at": "2026-11-30",
+      "published_at": null,
+      "supports": [
+        "C1",
+        "C5"
+      ],
+      "note": "Security and Trust & Safety section states that MCP itself cannot enforce security principles at the protocol level and that implementors SHOULD build consent/authorization flows, clear documentation, access controls, and data protections."
+    },
+    {
+      "id": "S2",
+      "title": "Model Context Protocol Specification — Tools",
+      "url": "https://modelcontextprotocol.io/specification/latest/server/tools",
+      "accessed_at": "2026-11-30",
+      "published_at": null,
+      "supports": [
+        "C1",
+        "C2",
+        "C5"
+      ],
+      "note": "Tools Security Considerations note that tools represent arbitrary code execution; clients MUST consider ToolAnnotations untrusted unless from trusted servers; and there SHOULD always be a human in the loop with the ability to deny tool invocations."
+    },
+    {
+      "id": "S3",
+      "title": "Model Context Protocol Specification — Authorization",
+      "url": "https://modelcontextprotocol.io/specification/latest/basic/authorization",
+      "accessed_at": "2026-11-30",
+      "published_at": null,
+      "supports": [
+        "C3",
+        "C5"
+      ],
+      "note": "Authorization is OPTIONAL and based on OAuth 2.1 (with RFC 9728, RFC 8414, RFC 8707) for HTTP-based transports; STDIO implementations SHOULD NOT follow this specification and should obtain credentials from the local environment."
+    },
+    {
+      "id": "S4",
+      "title": "Model Context Protocol Specification (2025-03-26) — Transports",
+      "url": "https://modelcontextprotocol.io/specification/2025-03-26/basic/transports",
+      "accessed_at": "2026-11-30",
+      "published_at": "2025-03-26",
+      "supports": [
+        "C4"
+      ],
+      "note": "Introduced Streamable HTTP on a single endpoint path (with optional Mcp-Session-Id header) to supersede the deprecated 2024-11-05 dual-endpoint HTTP+SSE transport."
+    },
+    {
+      "id": "S5",
+      "title": "Model Context Protocol Specification (Latest / 2026-07-28 Stateless Transition) — Transports",
+      "url": "https://modelcontextprotocol.io/specification/latest/basic/transports",
+      "accessed_at": "2026-11-30",
+      "published_at": "2026-07-28",
+      "supports": [
+        "C4"
+      ],
+      "note": "Documents the 2026-07-28 stateless transition (SEP-2567 / SEP-2575) deprecating/removing protocol-level sessions and the Mcp-Session-Id header in favor of stateless requests and explicit state handles."
+    }
+  ],
+  "unknowns": [
+    "Actual compliance rates across commercial MCP hosts (e.g., whether default auto-approve modes bypass per-tool consent in practice) are not measured in this spec-level audit.",
+    "Although the 2025-11-25 specification shipped OAuth Client ID Metadata Documents and OpenID Connect Discovery 1.0, real-world adoption across major MCP providers remains uneven and evolving."
+  ],
+  "limitations": [
+    "This report audits normative requirements in the official MCP specification as of 2026-11-30; it does not benchmark runtime OS/container sandboxes of specific hosts such as Claude Code, Codex CLI, or Cursor.",
+    "C1 and C5 address server/tool execution isolation; they are distinct from MCP Apps UI rendering (which specifies sandboxed iframes for returned HTML UI) and MCP Roots (which declare workspace boundaries as advisory hints rather than enforced security isolation).",
+    "Canonical '/latest' URLs (S1–S3, S5) track the newest published spec revision as of 2026-11-30 and may shift in future releases."
+  ],
+  "review": {
+    "reviewer": "independent-red-team-reviewer",
+    "verdict": "pass",
+    "checked_at": "2026-11-30",
+    "notes": "Second-round independent red-team verification returns pass. All material issues flagged in round 1 have been resolved: C4 and sources S4/S5 now accurately separate the version-pinned 2025-03-26 introduction of Streamable HTTP (optional Mcp-Session-Id across 2025-03-26–2025-11-25) from the 2026-07-28 stateless transition (SEP-2567/SEP-2575) removing protocol-level sessions; C1–C3 precisely align with MCP's RFC 2119 keywords (SHOULD for implementor safeguards and human-in-the-loop, MUST for untrusted tool annotations, OPTIONAL for HTTP OAuth 2.1, SHOULD NOT for stdio); unknowns now reflect the shipped 2025-11-25 authorization features; and limitations clearly bound C1/C5 against MCP Apps iframe sandboxing and advisory MCP Roots."
+  }
+}

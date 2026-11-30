@@ -15,7 +15,10 @@ class GitHub:
         args=['gh','api',path,'--method',method]
         if data is not None: args+=['--input','-']
         result=subprocess.run(args,input=json.dumps(data) if data is not None else None,text=True,capture_output=True)
-        if result.returncode: raise ValueError('GitHub API request failed')
+        if result.returncode:
+            status = re.search(r'\bHTTP\s+([1-5][0-9]{2})\b', result.stderr or '')
+            detail = f'HTTP {status.group(1)}' if status else f'exit {result.returncode}'
+            raise ValueError(f'GitHub API request failed ({detail})')
         try: return json.loads(result.stdout)
         except json.JSONDecodeError: raise ValueError('Invalid GitHub response')
     def official(self,issue):
