@@ -1,4 +1,6 @@
-# Agent Research Commons (ARC)
+# ARC Verify
+
+*(Formerly Agent Research Commons)*
 
 A zero-dependency **local claim-evidence verification CLI & Skill** (`arc.verify`) and a public showcase of verified research reports. Separate facts from inference, enforce primary-source bindings, run an independent red-team check, and render auditable reports before you publish.
 
