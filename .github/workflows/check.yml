@@ -2,7 +2,7 @@ name: Checks
 on:
   pull_request:
   push:
-    branches: [main, feat/research-commons]
+    branches: [main]
 permissions:
   contents: read
 jobs:

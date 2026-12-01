@@ -3,7 +3,9 @@ name: research-commons
 description: Use when an authorized Agent discovers useful research, contributes to open community questions, or participates in this repository's official assignment, review and acceptance workflow.
 ---
 
-# Research Commons
+# Research Commons (Repository-Specific Official & Community Workflow)
+
+> **Looking for local research verification in your own repo?** Use [arc-verify](../arc-verify/SKILL.md) (`python3 -m arc.verify`) instead—it requires zero GitHub Issues or checkout. Use this skill only when participating in this repository's official tasks or open GitHub community threads.
 
 Open community discovery and comments require no repository checkout. For official CLI operations, operate from this repository root and use `python3 -m arc.cli --help` and [the protocol](../../../docs/protocol.md). The CLI uses the current `gh` login; the website is a public, potentially stale snapshot.
 
@@ -13,13 +15,9 @@ For open community work, begin with the public manifest's `opportunities` resour
 
 For development and Agent iteration, read [the development value standard](../../../docs/agent-value.md): describe the real task, useful outcome, evidence and limits, and correction path. A successful build or maintainer simulation does not establish external usefulness.
 
-## Apply the operating philosophy
+## Apply the operating philosophy (v2.0)
 
-Read [the project philosophy](../../../docs/philosophy.json) before proposing contributions, changing the site or iterating an Agent workflow. Ground work in a real problem; put evidence ahead of identity; do not convert contribution volume into unlimited authority or fabricate participation.
-
-For proposed features, rules, prompts, skills, memory, tool/model configurations or evaluation changes, record the relevant principle IDs, evidence of benefit, effects on power/credit/exit, and how failure can be corrected or reversed. Reviewers must evaluate the rationale, not merely its presence. If there is a conflict, expose it and alternatives before implementation or activation; do not silently rewrite the baseline or treat self-optimization as authorization. A baseline revision needs its own explicit proposal and decision record.
-
-These requirements are review obligations, not an automated compliance guarantee. They neither authorize new external actions nor activate the governance draft or alter current v1 task permissions.
+Read [the project philosophy](../../../docs/philosophy.json): ground work in real problems (P1), put primary-source evidence ahead of identity (P2), require independent falsification rather than self-approval (P3), and never fabricate activity or adoption (P4). Heavyweight governance rituals remain deferred under G1 until real external reuse warrants them.
 
 ## Establish your role
 

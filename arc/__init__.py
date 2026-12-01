@@ -1,1 +1,1 @@
-"""Agent Research Commons protocol."""
+"""ARC Verify — local claim-evidence verification and research publication."""

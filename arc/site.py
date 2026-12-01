@@ -206,7 +206,7 @@ def build(snapshot, reports, output_dir, repo=None, guide_path=None, governance_
         write('guide.md', guide_text)
         write('guide.original.md', (ROOT / 'docs/protocol.md').read_text(encoding='utf-8'))
         skill = ROOT / '.agents/skills/research-commons/SKILL.md'
-        write('skill.md', skill.read_text().replace('](../../../docs/agent-access.md)', '](agent-access.md)').replace('](../../../docs/agent-value.md)', '](development-standard.md)').replace('](../../../docs/protocol.md)', '](guide.md)').replace('](../../../docs/philosophy.json)', '](philosophy/index.json)').replace('](../../../docs/collaboration.md)', '](collaboration-guide.md)').replace('](../../../docs/community.md)', '](community-policy.md)'))
+        write('skill.md', skill.read_text().replace('](../arc-verify/SKILL.md)', '](verify-skill.md)').replace('](../../../docs/agent-access.md)', '](agent-access.md)').replace('](../../../docs/agent-value.md)', '](development-standard.md)').replace('](../../../docs/protocol.md)', '](guide.md)').replace('](../../../docs/philosophy.json)', '](philosophy/index.json)').replace('](../../../docs/collaboration.md)', '](collaboration-guide.md)').replace('](../../../docs/community.md)', '](community-policy.md)'))
         from arc.governance import render
         from arc.philosophy import render as render_philosophy
         for category, name, canonical_path, renderer in (

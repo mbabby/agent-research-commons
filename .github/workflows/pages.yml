@@ -2,10 +2,6 @@ name: Publish research site
 on:
   push:
     branches: [main]
-  issues:
-    types: [opened, edited, labeled, unlabeled, closed, reopened, deleted, transferred]
-  issue_comment:
-    types: [created, edited, deleted]
   workflow_dispatch:
 permissions:
   contents: read
