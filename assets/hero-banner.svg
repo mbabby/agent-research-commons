@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 420" width="1200" height="420" role="img" aria-label="ARC Verify: Catch AI hallucinations and dead links before you publish">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0b1117"/>
+      <stop offset="55%" stop-color="#111923"/>
+      <stop offset="100%" stop-color="#0d171c"/>
+    </linearGradient>
+    <linearGradient id="tealGlow" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#14b8a6"/>
+      <stop offset="100%" stop-color="#38bdf8"/>
+    </linearGradient>
+    <linearGradient id="cardBg" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#161f2b"/>
+      <stop offset="100%" stop-color="#111822"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Outer Rounded Canvas -->
+  <rect width="1200" height="420" rx="18" fill="url(#bg)"/>
+  <rect x="1" y="1" width="1198" height="418" rx="17" fill="none" stroke="#243242" stroke-width="1.5"/>
+
+  <!-- Subtle Grid Dots -->
+  <g fill="#1f2d3d" opacity="0.55">
+    <circle cx="48" cy="48" r="1.5"/><circle cx="88" cy="48" r="1.5"/><circle cx="128" cy="48" r="1.5"/>
+    <circle cx="48" cy="88" r="1.5"/><circle cx="88" cy="88" r="1.5"/>
+    <circle cx="1152" cy="372" r="1.5"/><circle cx="1112" cy="372" r="1.5"/><circle cx="1072" cy="372" r="1.5"/>
+  </g>
+
+  <!-- Left Column: Brand + Plain-English Value Prop -->
+  <g transform="translate(56, 54)">
+    <!-- Pill Badge -->
+    <rect x="0" y="0" width="292" height="28" rx="14" fill="#132a2e" stroke="#1f5156" stroke-width="1"/>
+    <circle cx="16" cy="14" r="4" fill="#2dd4bf"/>
+    <text x="28" y="18.5" fill="#99f6e4" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif" font-size="12" font-weight="600" letter-spacing="0.4">CLAUDE CODE · CODEX · CURSOR SKILL</text>
+
+    <!-- Title -->
+    <text x="0" y="84" fill="#f8fafc" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif" font-size="52" font-weight="800" letter-spacing="-1">ARC Verify</text>
+
+    <!-- Plain-English Subtitle -->
+    <text x="0" y="128" fill="#cbd5e1" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif" font-size="21" font-weight="500">Stop shipping AI hallucinations &amp; dead links.</text>
+    <text x="0" y="160" fill="#94a3b8" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif" font-size="15.5">Spawns a second, isolated AI to fact-check your</text>
+    <text x="0" y="183" fill="#94a3b8" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif" font-size="15.5">AI-written specs, docs, and posts before you publish.</text>
+
+    <!-- Install Command Box -->
+    <rect x="0" y="214" width="470" height="48" rx="10" fill="#090e14" stroke="#28384a" stroke-width="1.2"/>
+    <text x="18" y="243" fill="#2dd4bf" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="15" font-weight="700">$</text>
+    <text x="36" y="243" fill="#f1f5f9" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="15" font-weight="500">npx skills add mbabby/arc-verify</text>
+
+    <!-- Trust Meta Row -->
+    <text x="0" y="294" fill="#64748b" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif" font-size="13" font-weight="500">Zero dependencies  ·  Python 3.9+ stdlib  ·  100% local  ·  MIT</text>
+  </g>
+
+  <!-- Right Column: Real Before -> After Catch Card -->
+  <g transform="translate(576, 46)">
+    <rect x="0" y="0" width="568" height="328" rx="14" fill="url(#cardBg)" stroke="#263547" stroke-width="1.3"/>
+    <!-- Window Dots -->
+    <circle cx="22" cy="22" r="5" fill="#ef4444" opacity="0.85"/>
+    <circle cx="40" cy="22" r="5" fill="#f59e0b" opacity="0.85"/>
+    <circle cx="58" cy="22" r="5" fill="#10b981" opacity="0.85"/>
+    <text x="78" y="26" fill="#64748b" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="12">arc-verify · real red-team catch</text>
+    <line x1="0" y1="42" x2="568" y2="42" stroke="#223040" stroke-width="1"/>
+
+    <!-- BEFORE Box -->
+    <rect x="20" y="60" width="528" height="96" rx="10" fill="#231419" stroke="#5c232d" stroke-width="1"/>
+    <rect x="34" y="72" width="132" height="22" rx="11" fill="#4c1d24"/>
+    <text x="45" y="87" fill="#fca5a5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif" font-size="11" font-weight="700">✗  AI DRAFT SAID</text>
+    <text x="34" y="118" fill="#fecdd3" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13.5">"MCP Streamable HTTP uses Mcp-Session-Id</text>
+    <text x="34" y="139" fill="#fecdd3" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13.5"> headers to track client sessions."</text>
+
+    <!-- Down Arrow -->
+    <path d="M284 162 L284 180 M277 174 L284 181 L291 174" stroke="url(#tealGlow)" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+
+    <!-- AFTER Box -->
+    <rect x="20" y="188" width="528" height="118" rx="10" fill="#0f2523" stroke="#1e5953" stroke-width="1"/>
+    <rect x="34" y="200" width="194" height="22" rx="11" fill="#134e4a"/>
+    <text x="45" y="215" fill="#99f6e4" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif" font-size="11" font-weight="700">✓  2ND ISOLATED AI CAUGHT</text>
+    <text x="34" y="246" fill="#e2e8f0" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif" font-size="14" font-weight="600">Stale spec: removed in MCP 2026-07-28 (SEP-2567)</text>
+    <text x="34" y="269" fill="#94a3b8" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif" font-size="13">Protocol moved to stateless requests; Mcp-Session-Id is gone.</text>
+    <text x="34" y="292" fill="#2dd4bf" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="12">→ Fixed &amp; pinned to primary spec URL before publishing</text>
+  </g>
+</svg>

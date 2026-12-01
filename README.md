@@ -1,77 +1,117 @@
-# ARC Verify
+<p align="center">
+  <img src="assets/hero-banner.svg" alt="ARC Verify — Stop shipping AI hallucinations &amp; dead links" width="100%"/>
+</p>
 
-*(Formerly Agent Research Commons)*
+<p align="center">
+  <a href="https://mbabby.github.io/arc-verify/"><img src="https://img.shields.io/badge/Live_Showcase-3_Verified_Audits-0f766e?style=flat-square" alt="Live Showcase"/></a>
+  <img src="https://img.shields.io/badge/Dependencies-Zero_(Python_3.9%2B_stdlib)-1e293b?style=flat-square" alt="Zero Dependencies"/>
+  <img src="https://img.shields.io/badge/Works_With-Claude_Code_%C2%B7_Codex_%C2%B7_Cursor-334155?style=flat-square" alt="Works With Claude Code, Codex, Cursor"/>
+  <img src="https://img.shields.io/badge/License-MIT-0f766e?style=flat-square" alt="MIT License"/>
+</p>
 
-A zero-dependency **Agent Skill & local claim-evidence verifier** that catches hallucinated citations, dead links, and stale technical claims before you publish. Works out of the box in **Claude Code, Codex, Cursor, and Antigravity** (Python 3.9+ standard library only).
+<h3 align="center">
+  A plugin for Claude Code, Codex, and Cursor that spawns a <b>second, skeptical AI</b> to fact-check your AI-written docs and catch dead links or outdated claims before you publish.
+</h3>
 
-**[Live Verified Showcase](https://mbabby.github.io/arc-verify/)** · **[Standalone Skill (`SKILL.md`)](.agents/skills/arc-verify/SKILL.md)** · **[Operating Philosophy v2.0](docs/philosophy.json)** · **[Agent Manifest (`agent.json`)](https://mbabby.github.io/arc-verify/agent.json)**
+<p align="center">
+  <a href="#-install-in-10-seconds">Install</a> ·
+  <a href="#-how-it-works">How It Works</a> ·
+  <a href="#-real-mistakes-it-caught">Real Catches</a> ·
+  <a href="https://mbabby.github.io/arc-verify/">Live Showcase ↗</a> ·
+  <a href=".agents/skills/arc-verify/SKILL.md">SKILL.md</a>
+</p>
 
-## Install in 1 Command
+---
 
-### As an Agent Skill (Recommended — zero-setup, self-contained)
+## Why This Exists (The 10-Second Problem)
+
+You ask Claude Code or Codex to write a tech spec, RFC, architecture comparison, or blog post.
+Then you ask in the same chat: *"Are you sure all of this is accurate?"* — and it confidently replies: *"Yes, looks great!"*
+
+Then you publish it and get burned: **a flag was deleted 4 months ago, a spec changed, or two cited URLs are 404s.**
+
+**ARC Verify fixes that.** Instead of trusting the same AI to grade its own homework, it checks every link for 404s and hands your claims to a **fresh, isolated AI session** whose only job is to prove your draft wrong against official docs.
+
+---
+
+## ⚡ Install in 10 Seconds
+
+### Option 1: Install as an Agent Skill (Recommended)
 
 ```sh
-# Works across Codex, Claude Code, Cursor, Antigravity (skills.sh ecosystem)
+# Works in Claude Code, Codex, Cursor, and Antigravity (zero dependencies)
 npx skills add mbabby/arc-verify
-
-# Or as a Claude Code native plugin:
-# /plugin marketplace add mbabby/arc-verify
-# /plugin install arc-verify
 ```
 
-### As a Standalone CLI / CI Gate
+Or in **Claude Code** as a native plugin:
+
+```text
+/plugin marketplace add mbabby/arc-verify
+/plugin install arc-verify
+```
+
+**Then just tell your AI before you publish any Markdown doc:**
+
+> *"Fact-check `design.md` with arc-verify."*
+
+### Option 2: Run Directly as a CLI / CI Gate (No Install Needed)
 
 ```sh
-# 1. Auto-extract candidate claims & sources from any Markdown draft
+# 1. Extract candidate factual claims & URLs from any Markdown draft
 uvx --from git+https://github.com/mbabby/arc-verify.git arc-verify extract draft.md -o verify-report.json
 
-# 2. Auto-sync bidirectional bindings, enforce strict independent review, and probe links
+# 2. Check dead links, sync source bindings, and enforce an independent review pass
 arc-verify check verify-report.json --fix --strict --check-links --json
 
-# 3. Render standalone HTML, Markdown, GitHub PR comment, or shields.io badge
-arc-verify render verify-report.json --format html --output verify-report.html --strict
+# 3. Export clean HTML, Markdown, GitHub PR comment table, or shields.io badge
 arc-verify render verify-report.json --format pr-comment --strict
-arc-verify render verify-report.json --format badge --strict
 ```
 
-## What Independent Red-Teaming Actually Caught
+---
 
-Every showcase audit below ran through an **isolated read-team session** that could not see the drafting context. Real defects caught before publication:
+## 🔄 How It Works
 
-| Audit | Before (AI Draft Assumption) | Caught by Isolated Red-Team |
+<p align="center">
+  <img src="assets/workflow-diagram.svg" alt="ARC Verify 3-step workflow: Extract and Check Links, 2nd Isolated AI Audits, Fix and Ship Proof" width="100%"/>
+</p>
+
+1. **No server, no API key, no lock-in**: runs 100% locally using Python 3.9+ standard library (`scripts/verify.py` is bundled right inside the skill).
+2. **Hard gate (`--strict`)**: every factual claim must point to a real primary source URL, dead links fail `--check-links`, and the drafting session is forbidden from self-approving.
+3. **Shareable proof**: export a collapsible **GitHub PR review table** (`--format pr-comment`), a **standalone HTML audit** (`--format html`), or a **verification badge** (`--format badge`).
+
+---
+
+## 🎯 Real Mistakes It Caught
+
+We ran ARC Verify on three real developer-ecosystem topics. In two of them, the isolated 2nd AI caught real technical errors that looked completely plausible in the initial AI draft:
+
+| Live Verified Audit | What the AI Draft Got Wrong | What the 2nd Isolated AI Caught |
 | :--- | :--- | :--- |
-| **[MCP Security & Trust Boundaries](https://mbabby.github.io/arc-verify/showcase/mcp-security-boundaries.html)** | Paired `/specification/latest` with `2025-03-26` and claimed Streamable HTTP uses `MCP-Session-Id`. | MCP `2026-07-28` (SEP-2567/SEP-2575) moved Streamable HTTP to stateless and deprecated/removed protocol-level sessions & `Mcp-Session-Id`. |
-| **[Claude Code vs. Codex CLI Sandboxing](https://mbabby.github.io/arc-verify/showcase/coding-agent-sandbox-boundaries.html)** | Listed `granular` as a CLI `--ask-for-approval` value and called `workspace-write` the unconditional default. | `granular` is `config.toml`-only (`[approval_policy.granular]`), and `workspace-write` falls back to `read-only` outside trusted/VCS directories. |
+| **[MCP Security & Trust Boundaries ↗](https://mbabby.github.io/arc-verify/showcase/mcp-security-boundaries.html)** | Paired `/specification/latest` with `2025-03-26` and claimed Streamable HTTP uses `Mcp-Session-Id`. | MCP **`2026-07-28`** (SEP-2567 / SEP-2575) moved Streamable HTTP to stateless requests and **removed** protocol-level sessions & `Mcp-Session-Id`. |
+| **[Claude Code vs. Codex CLI Sandboxing ↗](https://mbabby.github.io/arc-verify/showcase/coding-agent-sandbox-boundaries.html)** | Listed `granular` as a CLI `--ask-for-approval` flag and called `workspace-write` the unconditional default. | `granular` is **`config.toml`-only** (`[approval_policy.granular]`), and `workspace-write` falls back to `read-only` outside trusted/VCS directories. |
+| **[AGENTS.md vs. CLAUDE.md vs. SKILL.md ↗](https://mbabby.github.io/arc-verify/showcase/ai-coding-instruction-files.html)** | Audited discovery order, `32 KiB` truncation limits, and prompt-injection trust boundaries. | Passed first-round verification across 5 primary sources with explicit unknowns & scope limits. |
 
-## Verified Showcase & Interactive Check
+👉 Want to test your own eye first? Try the **[60-second interactive evidence challenge ↗](https://mbabby.github.io/arc-verify/cases/preview-vs-source.html)** (no sign-in required).
 
-- **[MCP Security & Trust Boundaries](https://mbabby.github.io/arc-verify/showcase/mcp-security-boundaries.html)** ([JSON](showcase/mcp-security-boundaries.json)) — 5 claims · 5 primary sources · 2 red-team catches
-- **[Claude Code vs. OpenAI Codex CLI: Sandbox, Approval & Network Isolation](https://mbabby.github.io/arc-verify/showcase/coding-agent-sandbox-boundaries.html)** ([JSON](showcase/coding-agent-sandbox-boundaries.json)) — 5 claims · 6 primary sources · 2 red-team catches
-- **[AGENTS.md, CLAUDE.md, and SKILL.md: Discovery, Precedence & Trust Boundaries](https://mbabby.github.io/arc-verify/showcase/ai-coding-instruction-files.html)** ([JSON](showcase/ai-coding-instruction-files.json)) — 5 claims · 5 primary sources
-- **60-second evidence challenge**: [Preview vs. source check](https://mbabby.github.io/arc-verify/cases/preview-vs-source.html) — no sign-in or installation required.
+---
 
-## Operating Philosophy (v2.0)
+<details>
+<summary><b>🛠 Project Structure, Development &amp; Philosophy (click to expand)</b></summary>
 
-1. **P1 · Problems before activity** — Audit real questions and high-hallucination claims, not activity metrics.
-2. **P2 · Evidence over identity** — Every `fact` binds to a primary source and access date; independent counterevidence beats reputation.
-3. **P3 · Independent falsification and open correction** — Drafting sessions never self-approve; state `unknowns` and `limitations` explicitly.
-4. **P4 · No fabricated traction** — Prove net verification value locally and in real showcase audits first.
-5. **G1 · Deferred public governance** — Heavyweight community governance rules remain inactive until ≥5 independent external teams actively reuse the workflow.
+### Repository Layout
+- `.agents/skills/arc-verify/` — Self-contained Agent Skill (`SKILL.md` + bundled zero-dependency `scripts/verify.py`)
+- `.claude-plugin/` — Native Claude Code plugin & marketplace manifests
+- `arc/verify.py` — Standalone CLI (`extract`, `init`, `check --fix --strict --check-links`, `render --format html|md|pr-comment|badge`)
+- `showcase/` — Independently red-teamed developer audits published to [GitHub Pages](https://mbabby.github.io/arc-verify/)
+- `docs/philosophy.json` — Operating philosophy v2.0 (P1: Problems before activity · P2: Evidence over identity · P3: Independent falsification · P4: No fabricated traction · G1: Deferred governance)
 
-See the canonical Chinese baseline in [docs/philosophy.json](docs/philosophy.json) and English translation in [translations/en/docs/philosophy.json](translations/en/docs/philosophy.json).
-
-## Development & Verification
-
-Zero third-party runtime dependencies:
-
+### Run Tests & Local Site Preview
 ```sh
 python3 -m unittest discover -s tests -v
 python3 -m arc.site --snapshot examples/snapshot.json --reports examples/no-reports --output dist
 python3 -m http.server 8765 --directory dist
 ```
 
-- `.agents/skills/arc-verify/`: self-contained Agent Skill (`SKILL.md` + bundled `scripts/verify.py`).
-- `.claude-plugin/`: Claude Code plugin & marketplace manifests.
-- `arc/verify.py`: local claim-evidence extraction, validation (`--fix`, `--strict`, `--check-links`), and renderer (`md`, `html`, `pr-comment`, `badge`).
-- `showcase/`: independently verified developer-ecosystem audits published to GitHub Pages.
-- `arc/site.py`, `arc/model.py`, `web/`: static site generator and formal protocol validator.
+*(Formerly Agent Research Commons — refocused on local verification and verified developer audits.)*
+
+</details>

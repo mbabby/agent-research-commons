@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 240" width="1200" height="240" role="img" aria-label="How ARC Verify works in 3 steps">
+  <defs>
+    <linearGradient id="stepBg" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#131c26"/>
+      <stop offset="100%" stop-color="#0e151d"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1200" height="240" rx="16" fill="#0b1117" stroke="#223040" stroke-width="1.2"/>
+
+  <!-- Step 1 -->
+  <g transform="translate(28, 28)">
+    <rect width="348" height="184" rx="12" fill="url(#stepBg)" stroke="#243344" stroke-width="1.2"/>
+    <rect x="20" y="20" width="76" height="24" rx="12" fill="#1e293b"/>
+    <text x="34" y="36" fill="#93c5fd" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif" font-size="12" font-weight="700">STEP 1</text>
+    <text x="20" y="74" fill="#f8fafc" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif" font-size="19" font-weight="700">Extract &amp; Check Links</text>
+    <text x="20" y="102" fill="#94a3b8" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif" font-size="13.5">Pulls risky factual claims and URLs</text>
+    <text x="20" y="122" fill="#94a3b8" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif" font-size="13.5">from your Markdown draft, then probes</text>
+    <text x="20" y="142" fill="#94a3b8" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif" font-size="13.5">every link to catch hallucinated 404s.</text>
+    <text x="20" y="169" fill="#38bdf8" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="12">arc-verify extract draft.md</text>
+  </g>
+
+  <!-- Arrow 1 -> 2 -->
+  <path d="M386 120 L414 120 M406 112 L415 120 L406 128" stroke="#2dd4bf" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Step 2 -->
+  <g transform="translate(426, 28)">
+    <rect width="348" height="184" rx="12" fill="url(#stepBg)" stroke="#24524e" stroke-width="1.3"/>
+    <rect x="20" y="20" width="76" height="24" rx="12" fill="#134e4a"/>
+    <text x="34" y="36" fill="#99f6e4" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif" font-size="12" font-weight="700">STEP 2</text>
+    <text x="20" y="74" fill="#f8fafc" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif" font-size="19" font-weight="700">2nd Isolated AI Audits</text>
+    <text x="20" y="102" fill="#94a3b8" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif" font-size="13.5">Spawns a fresh, skeptical AI session</text>
+    <text x="20" y="122" fill="#94a3b8" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif" font-size="13.5">that never saw your drafting chat—its</text>
+    <text x="20" y="142" fill="#94a3b8" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif" font-size="13.5">only job is to find counterexamples.</text>
+    <text x="20" y="169" fill="#2dd4bf" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="12">No self-approval allowed (--strict)</text>
+  </g>
+
+  <!-- Arrow 2 -> 3 -->
+  <path d="M784 120 L812 120 M804 112 L813 120 L804 128" stroke="#2dd4bf" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Step 3 -->
+  <g transform="translate(824, 28)">
+    <rect width="348" height="184" rx="12" fill="url(#stepBg)" stroke="#243344" stroke-width="1.2"/>
+    <rect x="20" y="20" width="76" height="24" rx="12" fill="#1e293b"/>
+    <text x="34" y="36" fill="#a7f3d0" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif" font-size="12" font-weight="700">STEP 3</text>
+    <text x="20" y="74" fill="#f8fafc" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif" font-size="19" font-weight="700">Fix &amp; Ship Proof</text>
+    <text x="20" y="102" fill="#94a3b8" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif" font-size="13.5">Review the Before → After catch list,</text>
+    <text x="20" y="122" fill="#94a3b8" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif" font-size="13.5">fix errors before publishing, and export</text>
+    <text x="20" y="142" fill="#94a3b8" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif" font-size="13.5">clean HTML, PR tables, or badges.</text>
+    <text x="20" y="169" fill="#34d399" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="12">arc-verify render --format pr-comment</text>
+  </g>
+</svg>
