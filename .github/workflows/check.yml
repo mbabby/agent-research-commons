@@ -18,7 +18,7 @@ jobs:
       - run: python3 -m unittest discover -s tests -v
       - name: Verify installed CLI end-to-end (install -> extract -> check -> render)
         run: |
-          python3 -m pip install --no-deps --no-build-isolation .
+          python3 -m pip install --no-deps .
           printf '# CI Smoke\n\n- Spec says 2026 default via [Spec](https://example.com/spec).\n' > /tmp/ci-draft.md
           arc-verify extract /tmp/ci-draft.md -o /tmp/ci-report.json
           python3 -c "import json,pathlib; p=pathlib.Path('/tmp/ci-report.json'); d=json.loads(p.read_text()); d['sources'][0]['accessed_at']='2026-12-01'; d['claims'][0]['kind']='fact'; d['review']={'reviewer':'ci-red-team','verdict':'pass','checked_at':'2026-12-01','notes':'Checked primary source.'}; p.write_text(json.dumps(d,indent=2))"
