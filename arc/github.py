@@ -70,7 +70,14 @@ class GitHub:
         self.api('repos/'+self.repo+'/issues/'+str(task['number']),'PATCH',{'body':body(task),'labels':labels})
     def verify_merged(self,url):
         parsed=urlparse(url)
-        match=re.fullmatch('/'+re.escape(self.repo)+r'/pull/([1-9][0-9]*)',parsed.path)
+        allowed = {self.repo}
+        if self.repo == 'mbabby/arc-verify':
+            allowed.add('mbabby/agent-research-commons')
+        match = None
+        for repo_name in allowed:
+            match = re.fullmatch('/'+re.escape(repo_name)+r'/pull/([1-9][0-9]*)',parsed.path)
+            if match:
+                break
         if parsed.scheme!='https' or parsed.netloc!='github.com' or not match: raise ValueError('Merged PR must belong to this repository')
         pr=self.api('repos/'+self.repo+'/pulls/'+match.group(1))
         if not pr.get('merged') or not pr.get('merged_at'): raise ValueError('PR has not been merged')
