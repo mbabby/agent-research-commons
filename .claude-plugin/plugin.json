@@ -1,0 +1,21 @@
+{
+  "name": "arc-verify",
+  "version": "0.2.0",
+  "description": "Zero-dependency local claim-evidence verification and independent red-team fact-check gate for AI-drafted specs, RFCs, and research.",
+  "author": {
+    "name": "mbabby",
+    "url": "https://github.com/mbabby"
+  },
+  "homepage": "https://mbabby.github.io/arc-verify/",
+  "repository": "https://github.com/mbabby/arc-verify",
+  "license": "MIT",
+  "keywords": [
+    "fact-checking",
+    "verification",
+    "red-team",
+    "hallucination",
+    "citations",
+    "research"
+  ],
+  "skills": "./.agents/skills/arc-verify"
+}

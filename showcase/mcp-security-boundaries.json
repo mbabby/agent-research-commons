@@ -123,6 +123,18 @@
     "reviewer": "independent-red-team-reviewer",
     "verdict": "pass",
     "checked_at": "2026-11-30",
-    "notes": "Second-round independent red-team verification returns pass. All material issues flagged in round 1 have been resolved: C4 and sources S4/S5 now accurately separate the version-pinned 2025-03-26 introduction of Streamable HTTP (optional Mcp-Session-Id across 2025-03-26–2025-11-25) from the 2026-07-28 stateless transition (SEP-2567/SEP-2575) removing protocol-level sessions; C1–C3 precisely align with MCP's RFC 2119 keywords (SHOULD for implementor safeguards and human-in-the-loop, MUST for untrusted tool annotations, OPTIONAL for HTTP OAuth 2.1, SHOULD NOT for stdio); unknowns now reflect the shipped 2025-11-25 authorization features; and limitations clearly bound C1/C5 against MCP Apps iframe sandboxing and advisory MCP Roots."
+    "notes": "Second-round independent red-team verification returns pass. All material issues flagged in round 1 have been resolved: C4 and sources S4/S5 now accurately separate the version-pinned 2025-03-26 introduction of Streamable HTTP (optional Mcp-Session-Id across 2025-03-26–2025-11-25) from the 2026-07-28 stateless transition (SEP-2567/SEP-2575) removing protocol-level sessions; C1–C3 precisely align with MCP's RFC 2119 keywords (SHOULD for implementor safeguards and human-in-the-loop, MUST for untrusted tool annotations, OPTIONAL for HTTP OAuth 2.1, SHOULD NOT for stdio); unknowns now reflect the shipped 2025-11-25 authorization features; and limitations clearly bound C1/C5 against MCP Apps iframe sandboxing and advisory MCP Roots.",
+    "catches": [
+      {
+        "draft": "Paired /specification/latest/basic/transports with published_at 2025-03-26 and claimed Streamable HTTP currently uses the MCP-Session-Id header.",
+        "caught": "MCP revision 2026-07-28 (SEP-2567 / SEP-2575) transitioned Streamable HTTP to a stateless design and deprecated/removed protocol-level sessions and Mcp-Session-Id.",
+        "fix": "Split S4 (pinned to 2025-03-26) and S5 (2026-07-28 stateless transition) and bounded Mcp-Session-Id strictly to 2025-03-26–2025-11-25."
+      },
+      {
+        "draft": "Merged tool descriptions and annotations under a single MUST requirement and omitted MCP Apps iframe sandboxing.",
+        "caught": "RFC 2119 MUST applies specifically to untrusted ToolAnnotations (while human-in-the-loop is SHOULD), and MCP Apps UI iframes are distinct from server/tool execution isolation.",
+        "fix": "Aligned C1–C3 verbatim to RFC 2119 keywords and explicitly scoped C1/C5 away from MCP Apps iframe sandboxing and advisory MCP Roots in limitations."
+      }
+    ]
   }
 }

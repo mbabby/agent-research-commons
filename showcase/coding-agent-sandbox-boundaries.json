@@ -151,6 +151,18 @@
     "reviewer": "independent-red-team-reviewer",
     "verdict": "pass",
     "checked_at": "2026-12-01",
-    "notes": "Independent red-team verification passed against official Claude Code (code.claude.com) and OpenAI Codex CLI (developers.openai.com/codex, github.com/openai/codex) documentation. All five claims (C1–C5) accurately capture OS sandbox primitives, permission/approval modes, flag names, default behaviors (allowUnsandboxedCommands, default-off network access), and --full-auto deprecation status, with a well-grounded blast-radius inference in C5. First-round revisions to C2 were verified: CLI --ask-for-approval values (on-request, never) are cleanly distinguished from the config.toml-only granular table, the workspace-write default is properly scoped to version-controlled/trusted workspaces (with read-only fallback otherwise), and network_access = true is explicitly scoped under [sandbox_workspace_write]."
+    "notes": "Independent red-team verification passed against official Claude Code (code.claude.com) and OpenAI Codex CLI (developers.openai.com/codex, github.com/openai/codex) documentation. All five claims (C1–C5) accurately capture OS sandbox primitives, permission/approval modes, flag names, default behaviors (allowUnsandboxedCommands, default-off network access), and --full-auto deprecation status, with a well-grounded blast-radius inference in C5. First-round revisions to C2 were verified: CLI --ask-for-approval values (on-request, never) are cleanly distinguished from the config.toml-only granular table, the workspace-write default is properly scoped to version-controlled/trusted workspaces (with read-only fallback otherwise), and network_access = true is explicitly scoped under [sandbox_workspace_write].",
+    "catches": [
+      {
+        "draft": "Listed granular alongside on-request and never as a CLI --ask-for-approval flag value.",
+        "caught": "In OpenAI Codex CLI, granular cannot be passed on the CLI flag; it is a config.toml-only structured table ([approval_policy.granular]).",
+        "fix": "Separated CLI flag values (on-request, never) from the config.toml-only granular table in C2."
+      },
+      {
+        "draft": "Stated workspace-write is the unconditional default Codex sandbox mode.",
+        "caught": "workspace-write is only the default in trusted/version-controlled workspaces; untrusted or non-VCS directories fall back to read-only, and network_access = true belongs under [sandbox_workspace_write].",
+        "fix": "Scoped the workspace-write default to trusted/VCS workspaces with read-only fallback and specified [sandbox_workspace_write].network_access = true."
+      }
+    ]
   }
 }

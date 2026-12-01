@@ -1,19 +1,29 @@
 """Standalone, zero-dependency local research verification CLI.
 
 Run with:
-    python3 -m arc.verify init report.json
-    python3 -m arc.verify check report.json [--strict] [--json]
-    python3 -m arc.verify render report.json --format md|html [--output out.html]
+    python3 scripts/verify.py extract draft.md -o verify-report.json
+    python3 scripts/verify.py init report.json
+    python3 scripts/verify.py check report.json [--fix] [--strict] [--check-links] [--json]
+    python3 scripts/verify.py render report.json --format md|html|pr-comment|badge [--output out.html]
 """
 import argparse
 import html
 import json
+import re
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.error import HTTPError, URLError
-from urllib.parse import urlparse
+from urllib.parse import quote, urlparse
 from urllib.request import Request, urlopen
+
+REPO_URL = 'https://github.com/mbabby/arc-verify'
+MD_LINK_RE = re.compile(r'\[([^\]]+)\]\((https?://[^\s)]+)\)')
+BARE_URL_RE = re.compile(r'(?<!\()(?P<url>https?://[^\s<>)\]]+)')
+CLAIM_SIGNAL_RE = re.compile(
+    r'(\b\d+(?:\.\d+)?%?\b|\b20[2-3]\d\b|\b(?:must|should|never|always|default|defaults|deprecated|removed|requires|supports|only|enforces)\b)',
+    re.IGNORECASE,
+)
 
 
 def _today():
@@ -66,8 +76,139 @@ def template(title='Untitled research verification'):
             'verdict': 'pending',
             'checked_at': '',
             'notes': 'Filled in by an independent review session after checking primary sources and counterexamples.',
+            'catches': [],
         },
     }
+
+
+def extract_from_markdown(markdown_text, title=None, max_claims=10):
+    """Extract candidate claims and primary sources from a Markdown draft."""
+    today = _today()
+    lines = markdown_text.splitlines()
+    in_fence = False
+    detected_title = title
+    url_to_source = {}
+    sources = []
+    claims = []
+
+    def ensure_source(url, label=None):
+        clean_url = url.rstrip('.,;:')
+        if not _is_valid_url(clean_url):
+            return None
+        if clean_url not in url_to_source:
+            sid = f'S{len(sources) + 1}'
+            src = {
+                'id': sid,
+                'title': (label or urlparse(clean_url).netloc or clean_url).strip(),
+                'url': clean_url,
+                'accessed_at': today,
+                'published_at': None,
+                'supports': [],
+                'note': 'Extracted from draft; verify exact section/quote.',
+            }
+            url_to_source[clean_url] = src
+            sources.append(src)
+        return url_to_source[clean_url]['id']
+
+    for lineno, raw in enumerate(lines, start=1):
+        stripped = raw.strip()
+        if stripped.startswith('```') or stripped.startswith('~~~'):
+            in_fence = not in_fence
+            continue
+        if in_fence or not stripped:
+            continue
+        if stripped.startswith('# ') and not detected_title:
+            detected_title = stripped[2:].strip()
+            continue
+        if stripped.startswith('#'):
+            continue
+
+        line_sids = []
+        for label, url in MD_LINK_RE.findall(stripped):
+            sid = ensure_source(url, label)
+            if sid and sid not in line_sids:
+                line_sids.append(sid)
+        without_md = MD_LINK_RE.sub(r'\1', stripped)
+        for match in BARE_URL_RE.finditer(without_md):
+            sid = ensure_source(match.group('url'))
+            if sid and sid not in line_sids:
+                line_sids.append(sid)
+
+        cleaned = re.sub(r'^[-*+]\s+|^\d+\.\s+|^>\s+', '', without_md).strip()
+        if len(cleaned) < 20:
+            continue
+        if len(claims) < max_claims and (line_sids or CLAIM_SIGNAL_RE.search(cleaned)):
+            cid = f'C{len(claims) + 1}'
+            claims.append({
+                'id': cid,
+                'kind': 'fact' if line_sids else 'inference',
+                'text': cleaned,
+                'source_ids': line_sids,
+                'line_ref': f'L{lineno}',
+            })
+            for sid in line_sids:
+                for src in sources:
+                    if src['id'] == sid and cid not in src['supports']:
+                        src['supports'].append(cid)
+
+    if not claims:
+        return template(detected_title or 'Extracted research verification')
+
+    # Drop any sources that ended up unused by extracted claims so check passes cleanly
+    used_sids = {sid for c in claims for sid in c['source_ids']}
+    sources = [s for s in sources if s['id'] in used_sids]
+
+    return {
+        'title': detected_title or 'Extracted research verification',
+        'summary': 'Auto-extracted candidate claims and sources from Markdown draft. Review kinds (fact vs inference) and run an independent red-team pass.',
+        'as_of': today,
+        'method': 'Extracted candidate claims and URLs from draft Markdown with arc-verify extract; pending independent red-team verification.',
+        'claims': claims,
+        'sources': sources,
+        'unknowns': ['Pending independent red-team audit of extracted claims and primary sources.'],
+        'limitations': ['Automated extraction identifies heuristic candidate claims only; human/agent scoping is required.'],
+        'review': {
+            'reviewer': '',
+            'verdict': 'pending',
+            'checked_at': '',
+            'notes': '',
+            'catches': [],
+        },
+    }
+
+
+def fix_bidirectional_links(report):
+    """Synchronize sources[].supports from claims[].source_ids in-place. Returns number of updated sources."""
+    if not isinstance(report, dict):
+        return 0
+    claims = report.get('claims')
+    sources = report.get('sources')
+    if not isinstance(claims, list) or not isinstance(sources, list):
+        return 0
+    expected = {}
+    for claim in claims:
+        if not isinstance(claim, dict):
+            continue
+        cid = claim.get('id')
+        sids = claim.get('source_ids')
+        if isinstance(cid, str) and cid.strip() and isinstance(sids, list):
+            for sid in sids:
+                if isinstance(sid, str) and sid.strip():
+                    bucket = expected.setdefault(sid, [])
+                    if cid not in bucket:
+                        bucket.append(cid)
+    changed = 0
+    for src in sources:
+        if not isinstance(src, dict):
+            continue
+        sid = src.get('id')
+        if not isinstance(sid, str) or not sid.strip():
+            continue
+        new_supports = expected.get(sid, [])
+        if src.get('supports') != new_supports:
+            src['supports'] = new_supports
+            changed += 1
+    return changed
 
 
 def validate_local_report(report, strict=False):
@@ -133,7 +274,7 @@ def validate_local_report(report, strict=False):
             add(f'sources.{sid}.note', f'Source "{sid}" note must be a string')
         supports = src.get('supports')
         if not isinstance(supports, list) or not supports or not all(isinstance(c, str) and c.strip() for c in supports):
-            add(f'sources.{sid}.supports', f'Source "{sid}" must list at least one supported claim id')
+            add(f'sources.{sid}.supports', f'Source "{sid}" must list at least one supported claim id (hint: run check --fix)')
 
     claims = {}
     for idx, claim in enumerate(raw_claims):
@@ -179,7 +320,7 @@ def validate_local_report(report, strict=False):
             if isinstance(claim_sources, list) and sid not in claim_sources:
                 add(
                     f'sources.{sid}.supports',
-                    f'Bidirectional mismatch: source "{sid}" lists claim "{cid}", but claim "{cid}" does not cite "{sid}"',
+                    f'Bidirectional mismatch: source "{sid}" lists claim "{cid}", but claim "{cid}" does not cite "{sid}" (hint: run check --fix)',
                 )
     for cid, claim in claims.items():
         claim_sources = claim.get('source_ids')
@@ -191,10 +332,24 @@ def validate_local_report(report, strict=False):
                 if isinstance(supports, list) and cid not in supports:
                     add(
                         f'claims.{cid}.source_ids',
-                        f'Bidirectional mismatch: claim "{cid}" cites source "{sid}", but source "{sid}" does not list "{cid}" in supports',
+                        f'Bidirectional mismatch: claim "{cid}" cites source "{sid}", but source "{sid}" does not list "{cid}" in supports (hint: run check --fix)',
                     )
 
     review = report.get('review')
+    if isinstance(review, dict) and 'catches' in review and review['catches'] is not None:
+        catches = review['catches']
+        if not isinstance(catches, list):
+            add('review.catches', 'Field "review.catches" must be a list when present')
+        else:
+            for idx, item in enumerate(catches):
+                if not isinstance(item, dict):
+                    add(f'review.catches[{idx}]', 'Catch entry must be an object with draft, caught, and fix')
+                    continue
+                for key in ('draft', 'caught', 'fix'):
+                    val = item.get(key)
+                    if not isinstance(val, str) or not val.strip():
+                        add(f'review.catches[{idx}].{key}', f'Catch entry requires non-empty "{key}"')
+
     if strict:
         if not isinstance(review, dict):
             add('review', 'Strict mode requires a "review" object from an independent verification pass')
@@ -250,11 +405,87 @@ def check_source_links(report, timeout=10.0):
     return errors
 
 
-def render_markdown(report):
+def _catches(report):
+    review = report.get('review')
+    if isinstance(review, dict) and isinstance(review.get('catches'), list):
+        return [c for c in review['catches'] if isinstance(c, dict)]
+    return []
+
+
+def render_badge(report):
+    claims_n = len(report.get('claims', []))
+    sources_n = len(report.get('sources', []))
+    catches_n = len(_catches(report))
+    verdict = (report.get('review') or {}).get('verdict', 'pending') if isinstance(report.get('review'), dict) else 'pending'
+    color = '0f766e' if verdict == 'pass' else 'b45309'
+    suffix = f'{claims_n} claims · {sources_n} sources'
+    if catches_n:
+        suffix += f' · {catches_n} red-team catches'
+    badge_url = f'https://img.shields.io/badge/ARC_Verify-{quote(suffix, safe="")}-{color}'
+    return f'[![ARC Verify]({badge_url})]({REPO_URL})\n'
+
+
+def render_pr_comment(report, footer=True):
+    claims = report['claims']
+    sources = report['sources']
+    catches = _catches(report)
+    review = report.get('review') or {}
+    verdict = review.get('verdict') or 'pending'
+    icon = '✅' if verdict == 'pass' else '⚠️'
+    lines = [
+        f'### {icon} ARC Verify Audit: {report["title"]}',
+        '',
+        f'**Status**: `{verdict}` · **Claims**: {len(claims)} · **Primary sources**: {len(sources)} · **Red-team catches**: {len(catches)} · **As of**: {report["as_of"]}',
+        '',
+    ]
+    if catches:
+        lines += [
+            '#### Red-team catches (Before → After)',
+            '',
+            '| AI Draft Assumption | What Independent Review Caught | Verified Fix |',
+            '| --- | --- | --- |',
+        ]
+        for item in catches:
+            d = item['draft'].replace('|', '\\|')
+            c = item['caught'].replace('|', '\\|')
+            f = item['fix'].replace('|', '\\|')
+            lines.append(f'| {d} | {c} | {f} |')
+        lines.append('')
+    lines += [
+        '<details>',
+        f'<summary>Inspect all {len(claims)} claims, {len(sources)} primary sources, and unknowns</summary>',
+        '',
+        '| ID | Kind | Claim | Sources |',
+        '| --- | --- | --- | --- |',
+    ]
+    for claim in claims:
+        text = claim['text'].replace('|', '\\|')
+        cites = ', '.join(claim['source_ids']) or '—'
+        lines.append(f'| {claim["id"]} | `{claim["kind"]}` | {text} | {cites} |')
+    lines += ['', '**Unknowns**:'] + [f'- {u}' for u in report['unknowns']]
+    lines += ['', '</details>']
+    if footer:
+        lines += ['', f'---', f'*Audited with [ARC Verify]({REPO_URL}) — zero-dependency local claim-evidence verification.*']
+    return '\n'.join(lines).rstrip() + '\n'
+
+
+def render_markdown(report, footer=True):
     lines = ['# ' + report['title'], '']
     if report.get('summary'):
         lines += [report['summary'], '']
-    lines += [f'Evidence as of: {report["as_of"]}', '', '## Findings']
+    lines += [f'Evidence as of: {report["as_of"]}']
+    catches = _catches(report)
+    if catches:
+        lines += ['', '## Red-team catches (Before → After)', '']
+        for idx, item in enumerate(catches, start=1):
+            lines += [
+                f'### Catch #{idx}',
+                f'- **Before (AI Draft)**: {item["draft"]}',
+                f'- **Red-Team Caught**: {item["caught"]}',
+                f'- **After (Verified)**: {item["fix"]}',
+                '',
+            ]
+    lines += ['', '## Findings']
     for claim in report['claims']:
         kind = 'Fact' if claim['kind'] == 'fact' else 'Inference'
         cites = ', '.join(claim['source_ids']) if claim['source_ids'] else 'None'
@@ -280,11 +511,27 @@ def render_markdown(report):
             '',
             review.get('notes') or '',
         ]
+    if footer:
+        lines += ['', '---', f'Audited with [ARC Verify]({REPO_URL}) — zero-dependency local claim-evidence verification.']
     return '\n'.join(lines).rstrip() + '\n'
 
 
-def render_html(report):
+def render_html(report, footer=True):
     esc = lambda v: html.escape(str(v), quote=True)
+    catches = _catches(report)
+    catches_html = ''
+    if catches:
+        cards = []
+        for idx, item in enumerate(catches, start=1):
+            cards.append(
+                f'<div class="catch-card">'
+                f'<span class="tag catch">RED-TEAM CATCH #{idx}</span>'
+                f'<p><strong>Before (AI Draft):</strong> {esc(item["draft"])}</p>'
+                f'<p><strong>Caught:</strong> {esc(item["caught"])}</p>'
+                f'<p><strong>After (Verified):</strong> {esc(item["fix"])}</p>'
+                f'</div>'
+            )
+        catches_html = '<section class="catches"><h2>Red-team catches (Before → After)</h2>' + ''.join(cards) + '</section>'
     claims_html = []
     for claim in report['claims']:
         kind_label = 'Fact' if claim['kind'] == 'fact' else 'Inference'
@@ -322,27 +569,40 @@ def render_html(report):
             f'Checked: {esc(review.get("checked_at") or "Not recorded")}</p>'
             f'<p>{esc(review.get("notes") or "")}</p>'
         )
+    og_desc = f'{len(report["claims"])} claims verified · {len(report["sources"])} primary sources'
+    if catches:
+        og_desc += f' · {len(catches)} red-team catches'
+    footer_html = (
+        f'<footer>Audited with <a href="{REPO_URL}" rel="noreferrer">ARC Verify</a> · Every factual claim is bound to a primary source.</footer>'
+        if footer else ''
+    )
     return f'''<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{esc(report['title'])} · ARC Verified Report</title>
+<title>{esc(report['title'])} · ARC Verify</title>
+<meta name="description" content="{esc(og_desc)}">
+<meta property="og:title" content="{esc(report['title'])}">
+<meta property="og:description" content="{esc(og_desc)}">
 <style>
-  :root {{ --bg:#fafaf9; --fg:#1c1917; --muted:#57534e; --line:#e7e5e4; --accent:#0f766e; --inf:#7c2d12; }}
+  :root {{ --bg:#fafaf9; --fg:#1c1917; --muted:#57534e; --line:#e7e5e4; --accent:#0f766e; --inf:#7c2d12; --warn:#991b1b; }}
   body {{ font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--fg); line-height:1.65; max-width:780px; margin:40px auto; padding:0 20px; }}
   h1 {{ font-size:1.9rem; line-height:1.2; margin-bottom:.5rem; }}
   h2 {{ margin-top:2.2rem; padding-bottom:.35rem; border-bottom:1px solid var(--line); font-size:1.15rem; }}
   .summary {{ font-size:1.05rem; color:var(--muted); }}
   .meta {{ font-size:.86rem; color:var(--muted); }}
-  .claim {{ border:1px solid var(--line); background:#fff; border-radius:8px; padding:14px 16px; margin:12px 0; }}
+  .claim, .catch-card {{ border:1px solid var(--line); background:#fff; border-radius:8px; padding:14px 16px; margin:12px 0; }}
+  .catch-card {{ border-left:4px solid var(--warn); background:#fffbeb; }}
   .tag {{ display:inline-block; font-size:.75rem; font-weight:600; padding:2px 8px; border-radius:999px; letter-spacing:.02em; }}
   .tag.fact {{ background:#ccfbf1; color:var(--accent); }}
   .tag.inference {{ background:#ffedd5; color:var(--inf); }}
+  .tag.catch {{ background:#fee2e2; color:var(--warn); }}
   .cites a {{ font-size:.85rem; color:var(--accent); text-decoration:none; margin-right:6px; }}
   ol.sources {{ padding-left:1.2rem; }}
   ol.sources li {{ margin:12px 0; }}
   footer {{ margin-top:3rem; padding-top:1rem; border-top:1px solid var(--line); font-size:.82rem; color:var(--muted); }}
+  footer a {{ color:var(--accent); text-decoration:none; }}
 </style>
 </head>
 <body>
@@ -352,6 +612,7 @@ def render_html(report):
     {summary_html}
   </header>
   <main>
+    {catches_html}
     <h2>Findings</h2>
     {''.join(claims_html)}
     <h2>Sources</h2>
@@ -363,7 +624,7 @@ def render_html(report):
     <ul>{limits_html}</ul>
     {review_html}
   </main>
-  <footer>Generated with <code>arc.verify</code> · Every factual claim is bound to a primary source.</footer>
+  {footer_html}
 </body>
 </html>
 '''
@@ -387,18 +648,27 @@ def parser():
     p_init.add_argument('--title', default='Untitled research verification')
     p_init.add_argument('--force', action='store_true', help='Overwrite existing file')
 
+    p_ext = sub.add_parser('extract', help='Extract candidate claims and primary sources from a Markdown draft')
+    p_ext.add_argument('draft', help='Input Markdown draft path')
+    p_ext.add_argument('-o', '--output', required=True, help='Output verification JSON path')
+    p_ext.add_argument('--title', help='Override extracted title')
+    p_ext.add_argument('--max-claims', type=int, default=10, help='Maximum candidate claims to extract (default: 10)')
+    p_ext.add_argument('--force', action='store_true', help='Overwrite existing output file')
+
     p_check = sub.add_parser('check', help='Validate claim-evidence bindings and source integrity')
     p_check.add_argument('path', help='Report JSON file path')
+    p_check.add_argument('--fix', action='store_true', help='Auto-sync sources[].supports from claims[].source_ids before validating')
     p_check.add_argument('--strict', action='store_true', help='Require a passing independent review block')
     p_check.add_argument('--check-links', action='store_true', help='Probe source URLs over HTTP to catch dead or 404 links')
     p_check.add_argument('--link-timeout', type=float, default=10.0, help='Per-URL HTTP timeout in seconds (default: 10)')
     p_check.add_argument('--json', action='store_true', dest='as_json', help='Emit machine-readable JSON result')
 
-    p_render = sub.add_parser('render', help='Validate and render a report to Markdown or standalone HTML')
+    p_render = sub.add_parser('render', help='Validate and render a report to Markdown, HTML, PR comment, or badge')
     p_render.add_argument('path', help='Report JSON file path')
-    p_render.add_argument('--format', choices=['md', 'html'], default='md')
+    p_render.add_argument('--format', choices=['md', 'html', 'pr-comment', 'badge'], default='md')
     p_render.add_argument('--output', help='Write output to file instead of stdout')
     p_render.add_argument('--strict', action='store_true', help='Require passing independent review before rendering')
+    p_render.add_argument('--no-footer', action='store_true', help='Omit the ARC Verify attribution footer')
     return p
 
 
@@ -414,7 +684,26 @@ def main(argv=None):
             print(f'Created verification template → {target}')
             return 0
 
+        if args.command == 'extract':
+            draft_path = Path(args.draft)
+            if not draft_path.is_file():
+                raise ValueError(f'Draft file not found: {draft_path}')
+            target = Path(args.output)
+            if target.exists() and not args.force:
+                raise ValueError(f'File already exists: {target} (use --force to overwrite)')
+            doc = extract_from_markdown(draft_path.read_text(encoding='utf-8'), title=args.title, max_claims=args.max_claims)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(json.dumps(doc, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+            print(f'Extracted {len(doc["claims"])} claims and {len(doc["sources"])} sources → {target}')
+            return 0
+
         report = _load_json(args.path)
+        fixed_count = 0
+        if args.command == 'check' and args.fix:
+            fixed_count = fix_bidirectional_links(report)
+            if fixed_count:
+                Path(args.path).write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+
         errors = validate_local_report(report, strict=args.strict)
         if args.command == 'check' and args.check_links and not errors:
             errors.extend(check_source_links(report, timeout=args.link_timeout))
@@ -423,6 +712,7 @@ def main(argv=None):
             payload = {
                 'valid': not errors,
                 'strict': args.strict,
+                'fixed_sources': fixed_count,
                 'claims': len(report.get('claims', [])) if isinstance(report, dict) and isinstance(report.get('claims'), list) else 0,
                 'sources': len(report.get('sources', [])) if isinstance(report, dict) and isinstance(report.get('sources'), list) else 0,
                 'errors': errors,
@@ -430,7 +720,8 @@ def main(argv=None):
             if args.as_json:
                 print(json.dumps(payload, ensure_ascii=False, indent=2))
             elif not errors:
-                print(f'OK: {args.path} passed verification ({payload["claims"]} claims, {payload["sources"]} sources, strict={args.strict})')
+                fix_note = f', fixed={fixed_count}' if fixed_count else ''
+                print(f'OK: {args.path} passed verification ({payload["claims"]} claims, {payload["sources"]} sources, strict={args.strict}{fix_note})')
             else:
                 print(f'FAIL: {args.path} has {len(errors)} verification error(s):', file=sys.stderr)
                 for err in errors:
@@ -443,7 +734,15 @@ def main(argv=None):
                 for err in errors:
                     print(f'  - [{err["field"]}] {err["message"]}', file=sys.stderr)
                 return 1
-            rendered = render_markdown(report) if args.format == 'md' else render_html(report)
+            include_footer = not args.no_footer
+            if args.format == 'md':
+                rendered = render_markdown(report, footer=include_footer)
+            elif args.format == 'html':
+                rendered = render_html(report, footer=include_footer)
+            elif args.format == 'pr-comment':
+                rendered = render_pr_comment(report, footer=include_footer)
+            else:
+                rendered = render_badge(report)
             if args.output:
                 out = Path(args.output)
                 out.parent.mkdir(parents=True, exist_ok=True)

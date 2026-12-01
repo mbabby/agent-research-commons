@@ -6,8 +6,19 @@ import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
-from arc.site import build
-from arc.verify import check_source_links, main, render_html, render_markdown, template, validate_local_report
+from arc.site import ROOT, build
+from arc.verify import (
+    check_source_links,
+    extract_from_markdown,
+    fix_bidirectional_links,
+    main,
+    render_badge,
+    render_html,
+    render_markdown,
+    render_pr_comment,
+    template,
+    validate_local_report,
+)
 
 
 def passing_report():
@@ -174,6 +185,55 @@ class VerifyCliTests(unittest.TestCase):
         (showcase_dir / 'unreviewed.json').write_text(json.dumps(template('Unreviewed')), encoding='utf-8')
         with self.assertRaises(ValueError):
             build(snap, [], out, showcase_dir=showcase_dir)
+
+    def test_extract_from_markdown_and_check_fix_workflow(self):
+        draft = self.root / 'draft.md'
+        draft.write_text(
+            '# Demo Audit\n\n'
+            '- The protocol defaults to stateless mode in 2026 per [Spec](https://example.com/spec).\n'
+            '- Unsourced claim: 95% of teams never check citations.\n',
+            encoding='utf-8',
+        )
+        out_json = self.root / 'extracted.json'
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            self.assertEqual(main(['extract', str(draft), '-o', str(out_json)]), 0)
+        doc = json.loads(out_json.read_text(encoding='utf-8'))
+        self.assertEqual(doc['title'], 'Demo Audit')
+        self.assertEqual(len(doc['sources']), 1)
+        self.assertEqual(validate_local_report(doc, strict=False), [])
+
+        # Break bidirectional supports and verify --fix repairs it
+        doc['sources'][0]['supports'] = []
+        out_json.write_text(json.dumps(doc), encoding='utf-8')
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            self.assertEqual(main(['check', str(out_json), '--fix', '--json']), 0)
+        res = json.loads(buf.getvalue())
+        self.assertTrue(res['valid'])
+        self.assertEqual(res['fixed_sources'], 1)
+
+    def test_catches_pr_comment_badge_and_no_footer(self):
+        doc = passing_report()
+        doc['review']['catches'] = [{
+            'draft': 'Old claim about 2025 session header',
+            'caught': 'Removed in 2026 stateless spec',
+            'fix': 'Bounded claim to 2025 revision',
+        }]
+        self.assertEqual(validate_local_report(doc, strict=True), [])
+        pr_md = render_pr_comment(doc, footer=True)
+        self.assertIn('Red-team catches (Before → After)', pr_md)
+        self.assertIn('Audited with [ARC Verify]', pr_md)
+        self.assertNotIn('Audited with [ARC Verify]', render_pr_comment(doc, footer=False))
+        self.assertIn('img.shields.io/badge/ARC_Verify-', render_badge(doc))
+        html_out = render_html(doc, footer=True)
+        self.assertIn('RED-TEAM CATCH #1', html_out)
+        self.assertIn('property="og:title"', html_out)
+
+    def test_bundled_skill_script_matches_arc_verify(self):
+        primary = (ROOT / 'arc/verify.py').read_text(encoding='utf-8')
+        bundled = (ROOT / '.agents/skills/arc-verify/scripts/verify.py').read_text(encoding='utf-8')
+        self.assertEqual(primary, bundled)
 
 
 if __name__ == '__main__':

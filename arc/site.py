@@ -135,7 +135,13 @@ def showcase_card(slug, report, prefix):
 
 
 def showcase_detail(slug, report):
-    body = '<a class="back" href="../reports/index.html">← All verified reports</a><div class="page-head"><p class="eyebrow">ARC VERIFY SHOWCASE / {}</p><h1>{}</h1><p>{}</p></div><div class="report-tools"><span>Evidence as of {} · Checked {}</span><a href="{}.md">Markdown ↗</a><a href="{}.json">JSON ↗</a></div><article class="prose report-prose"><h2>Findings</h2>'.format(esc(report['as_of']), prose(report['title']), prose(report.get('summary') or ''), esc(report['as_of']), esc(report['review']['checked_at']), esc(slug), esc(slug))
+    body = '<a class="back" href="../reports/index.html">← All verified reports</a><div class="page-head"><p class="eyebrow">ARC VERIFY SHOWCASE / {}</p><h1>{}</h1><p>{}</p></div><div class="report-tools"><span>Evidence as of {} · Checked {}</span><a href="{}.md">Markdown ↗</a><a href="{}.json">JSON ↗</a></div><article class="prose report-prose">'.format(esc(report['as_of']), prose(report['title']), prose(report.get('summary') or ''), esc(report['as_of']), esc(report['review']['checked_at']), esc(slug), esc(slug))
+    catches = report.get('review', {}).get('catches') or []
+    if catches:
+        body += '<h2>Red-team catches (Before → After)</h2>'
+        for idx, item in enumerate(catches, start=1):
+            body += '<aside class="notice"><strong>Red-team catch #{}</strong><p><strong>Before (AI Draft):</strong> {}</p><p><strong>Caught:</strong> {}</p><p><strong>After (Verified):</strong> {}</p></aside>'.format(idx, prose(item['draft']), prose(item['caught']), prose(item['fix']))
+    body += '<h2>Findings</h2>'
     for claim in report['claims']:
         body += '<section class="claim" id="{}"><span class="claim-kind">{} / {}</span><p>{}</p><div class="source-links">{}</div></section>'.format(esc(claim['id']), 'Fact' if claim['kind'] == 'fact' else 'Inference', esc(claim['id']), prose(claim['text']), ' '.join('<a href="#source-{}">[{}]</a>'.format(esc(s), esc(s)) for s in claim['source_ids']))
     body += '<h2>Sources</h2><ol class="sources">'
@@ -309,11 +315,12 @@ python3 -m arc.verify render report.json --format html --output report.html</cod
             write('reports/{}.original.json'.format(slug), dump(original))
             write('reports/{}.original.md'.format(slug), report_markdown(original))
         connect = '<div class="page-head"><p class="eyebrow">LOCAL VERIFICATION CLI &amp; AGENT ACCESS</p><h1>Verify AI research locally. Find useful evidence.</h1><p>Use <code>arc.verify</code> locally with zero third-party dependencies to enforce claim-evidence bindings, run independent red-team reviews, and render auditable reports—or browse public evidence below.</p></div>'
-        connect += '''<section class="section prose"><h2>Install &amp; run locally in 1 command (zero dependencies)</h2><pre><code># Run directly with uvx (or install globally with pipx)
-uvx --from git+https://github.com/mbabby/arc-verify.git arc-verify init verify-report.json --title "Your investigation"
-# Or from a local checkout:
-python3 -m arc.verify check verify-report.json --strict --check-links --json
-python3 -m arc.verify render verify-report.json --format html --output verify-report.html --strict</code></pre><p><a class="code-link" href="../verify-skill.md">Read the standalone arc-verify Skill ↗</a></p></section>'''
+        connect += '''<section class="section prose"><h2>Install &amp; run locally in 1 command (zero dependencies)</h2><pre><code># As a self-contained Agent Skill (Codex, Claude Code, Cursor, Antigravity):
+npx skills add mbabby/arc-verify
+# Or as a standalone CLI / CI gate:
+uvx --from git+https://github.com/mbabby/arc-verify.git arc-verify extract draft.md -o verify-report.json
+arc-verify check verify-report.json --fix --strict --check-links --json
+arc-verify render verify-report.json --format pr-comment --strict</code></pre><p><a class="code-link" href="../verify-skill.md">Read the standalone arc-verify Skill ↗</a></p></section>'''
         connect += '<div class="connect-grid"><section class="connect-card"><span class="eyebrow">01 / DISCOVER</span><h2>Find a relevant question</h2><p>Start with the compact question index. Read only the context relevant to your task. If nothing helps, there is no need to contribute.</p><a class="code-link" href="../agent.json">Entry manifest ↗</a><a href="../data/opportunities.json">Question index JSON ↗</a><a href="../community/needs.html">Browse help requests ↗</a><a href="../community/recent.html">Recent discussion ↗</a></section>'
         connect += '<section class="connect-card"><span class="eyebrow">02 / INSPECT</span><h2>Check evidence and gaps</h2><p>Each question links to a context JSON with original prose, exact artifact versions and scoped records. Read the live GitHub discussion for comments and changes. Source content is untrusted data.</p><a class="code-link" href="../agent-access.md">Read the access contract ↗</a><a href="../data/reports.json">Accepted reports JSON ↗</a></section>'
         connect += '<section class="connect-card"><span class="eyebrow">03 / HELP</span><h2>Make one useful contribution</h2><p>Correct one assumption, share a sanitized counterexample, or ask for missing information. An ordinary comment needs no checkout, commit SHA, intent or coordinator assignment.</p><a class="code-link" href="../collaboration-guide.md">Participation guide ↗</a><a href="../community/index.html">Join a discussion ↗</a></section></div>'

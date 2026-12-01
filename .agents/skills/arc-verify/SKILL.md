@@ -1,47 +1,52 @@
 ---
 name: arc-verify
-description: Use when you want to turn an AI research draft, technical comparison, or deep article into an auditable claim-evidence report and run an independent red-team fact check before publishing.
+description: Fact-check and red-team AI-drafted technical specs, RFCs, architecture comparisons, research reports, or long-form articles before publishing. Use whenever the user asks to fact-check, verify citations, catch hallucinations or outdated claims, audit a draft, or run an independent review (核查草稿、事实核查、发稿前检查、红队挑刺). Zero-dependency Python 3.9+ stdlib script bundled inside the skill.
+license: MIT
+compatibility: Requires Python 3.9+ (standard library only; no third-party packages or GitHub login required).
+metadata:
+  author: mbabby
+  version: "0.2.0"
+  repository: https://github.com/mbabby/arc-verify
 ---
 
-# ARC Verify — Local Claim-Evidence Verification
+# ARC Verify — Zero-Dependency Local Fact-Check & Red-Team Gate
 
-Use this skill in **any local project** (no GitHub Issues, no central repo, zero third-party dependencies). It separates drafting from independent verification so hallucinated facts, broken citations, and unsupported leaps get caught before shipping.
+Runs self-contained inside **any repository** using the bundled `scripts/verify.py` (Python 3.9+ standard library only). Separates drafting from an isolated red-team audit so hallucinated citations, dead links, stale spec claims, and unsupported leaps get caught before shipping.
 
 ## 3-Step Workflow
 
-### Step 1 — Extract claims & primary sources
-Initialize a verification file and extract the **3–5 highest-risk claims** from the draft:
+### Step 1 — Auto-extract claims & primary sources from a draft
+Run `extract` on any Markdown draft (or `init` for a blank skeleton) from this skill's directory, or pass the full path to `scripts/verify.py`:
 
 ```sh
-python3 -m arc.verify init verify-report.json --title "Your topic"
+python3 scripts/verify.py extract draft.md -o verify-report.json
 ```
 
-- Label every claim strictly as `fact` (observable, falsifiable) or `inference` (analytical judgment).
-- Every `fact` **must** cite ≥ 1 primary source (`url`, `accessed_at`, `note` with exact section/quote/commit SHA).
-- Keep `claims[].source_ids` and `sources[].supports` strictly symmetric.
-- Record unresolved gaps in `unknowns` and scope boundaries in `limitations`.
-
-### Step 2 — Independent red-team check (separate session)
-Start a **fresh, isolated session** (or subagent) that does **not** see the author's drafting chain of thought. Give it only `verify-report.json` and ask it to:
-1. Open each primary source and verify whether the source actually supports the linked claim as written.
-2. Search for at least one plausible counterexample, outdated figure, or unstated condition.
-3. Fill in the `review` block (`reviewer`, `verdict`: `"pass"` or `"changes_requested"`, `checked_at`, and concrete `notes`).
-
-Never let the drafting session self-approve `review.verdict = "pass"`.
-
-### Step 3 — Run the hard gate & render
-Validate bindings and review status (use `--strict` as a publication/CI gate):
+- Tighten the extracted `claims` to the **3–5 highest-risk assertions**.
+- Label each claim strictly as `fact` (observable, falsifiable) or `inference` (analytical judgment).
+- Every `fact` **must** cite ≥ 1 primary source (`url`, `accessed_at`, exact section/quote in `note`).
+- Do **not** hand-maintain `sources[].supports`—run `check --fix` to sync bidirectional bindings automatically:
 
 ```sh
-python3 -m arc.verify check verify-report.json --strict --json
+python3 scripts/verify.py check verify-report.json --fix --check-links --json
 ```
 
-Once clean, render a shareable Markdown or standalone HTML report:
+### Step 2 — Dispatch an isolated read-only red-team reviewer
+Launch a **fresh, isolated subagent or separate session** that does **not** see the drafting chain of thought. Pass it **only** `verify-report.json` with this exact brief:
+
+> Audit every claim in `verify-report.json` against its primary sources. Find at least one plausible counterexample, version-staleness risk, RFC 2119 precision error, or unstated boundary condition. Return `verdict` (`"pass"` or `"changes_requested"`), concrete `notes`, and structured `catches` (`[{draft, caught, fix}]`) for every real defect found.
+
+Never let the drafting session self-approve `review.verdict = "pass"`. If the reviewer returns `changes_requested`, fix the claims/sources and re-verify with the same isolated reviewer.
+
+### Step 3 — Enforce `--strict` gate & render shareable output
+Once the independent reviewer returns `pass`, run the hard gate and render:
 
 ```sh
-python3 -m arc.verify render verify-report.json --format html --output verify-report.html --strict
+python3 scripts/verify.py check verify-report.json --fix --strict --check-links --json
+python3 scripts/verify.py render verify-report.json --format html --output verify-report.html --strict
+# Also supports: --format md | pr-comment | badge (use --no-footer to omit attribution)
 ```
 
-## Failure Handling
-- Any `fact` without a primary source, unknown ID, or asymmetric `supports`/`source_ids` fails with field-level errors.
-- If a primary source cannot be verified, **downgrade the claim to an `unknown` or narrow its scope**—never fabricate citations.
+## Guardrails
+- If a primary source returns 404 or cannot be verified, **downgrade the claim to `unknowns` or narrow its scope**—never fabricate citations.
+- Record real red-team catches in `review.catches` so readers immediately see the `Before (AI Draft) → After (Verified)` proof at the top of the rendered output.

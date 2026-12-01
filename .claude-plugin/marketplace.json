@@ -1,0 +1,27 @@
+{
+  "name": "arc-verify",
+  "owner": {
+    "name": "mbabby",
+    "url": "https://github.com/mbabby"
+  },
+  "metadata": {
+    "description": "Zero-dependency local claim-evidence verification and independent red-team fact-checking for coding agents.",
+    "version": "0.2.0"
+  },
+  "plugins": [
+    {
+      "name": "arc-verify",
+      "source": "./",
+      "description": "Fact-check and red-team AI-drafted technical specs, RFCs, comparisons, and research with primary-source binding and dead-link probing.",
+      "version": "0.2.0",
+      "category": "development",
+      "tags": [
+        "fact-checking",
+        "verification",
+        "red-team",
+        "hallucination",
+        "agent-skills"
+      ]
+    }
+  ]
+}
