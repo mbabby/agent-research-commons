@@ -101,10 +101,10 @@ def extract_from_markdown(markdown_text, title=None, max_claims=10):
                 'id': sid,
                 'title': (label or urlparse(clean_url).netloc or clean_url).strip(),
                 'url': clean_url,
-                'accessed_at': today,
+                'accessed_at': '',
                 'published_at': None,
                 'supports': [],
-                'note': 'Extracted from draft; verify exact section/quote.',
+                'note': 'UNVERIFIED — open this primary source, record exact section/quote, and fill accessed_at (YYYY-MM-DD).',
             }
             url_to_source[clean_url] = src
             sources.append(src)
@@ -141,7 +141,7 @@ def extract_from_markdown(markdown_text, title=None, max_claims=10):
             cid = f'C{len(claims) + 1}'
             claims.append({
                 'id': cid,
-                'kind': 'fact' if line_sids else 'inference',
+                'kind': 'inference',
                 'text': cleaned,
                 'source_ids': line_sids,
                 'line_ref': f'L{lineno}',
@@ -721,7 +721,8 @@ def main(argv=None):
                 print(json.dumps(payload, ensure_ascii=False, indent=2))
             elif not errors:
                 fix_note = f', fixed={fixed_count}' if fixed_count else ''
-                print(f'OK: {args.path} passed verification ({payload["claims"]} claims, {payload["sources"]} sources, strict={args.strict}{fix_note})')
+                scope_note = 'schema & review-record check (format/metadata only; does not prove factual truth or reviewer independence)' if args.strict else 'schema check'
+                print(f'OK: {args.path} passed {scope_note} ({payload["claims"]} claims, {payload["sources"]} sources, strict={args.strict}{fix_note})')
             else:
                 print(f'FAIL: {args.path} has {len(errors)} verification error(s):', file=sys.stderr)
                 for err in errors:

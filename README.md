@@ -54,18 +54,24 @@ Or in **Claude Code** as a native plugin:
 
 > *"Fact-check `design.md` with arc-verify."*
 
-### Option 2: Run Directly as a CLI / CI Gate (No Install Needed)
+### Option 2: Install & Run as a CLI / CI Gate
 
 ```sh
-# 1. Extract candidate factual claims & URLs from any Markdown draft
-uvx --from git+https://github.com/mbabby/arc-verify.git arc-verify extract draft.md -o verify-report.json
+# Install once (zero third-party dependencies; Python 3.9+):
+pipx install git+https://github.com/mbabby/arc-verify.git
+# (or: pip install git+https://github.com/mbabby/arc-verify.git)
 
-# 2. Check dead links, sync source bindings, and enforce an independent review pass
+# 1. Extract candidate claims & URLs from any Markdown draft (marked unverified until you open each source)
+arc-verify extract draft.md -o verify-report.json
+
+# 2. After opening sources (filling accessed_at / fact kinds) and running an independent review pass:
 arc-verify check verify-report.json --fix --strict --check-links --json
 
 # 3. Export clean HTML, Markdown, GitHub PR comment table, or shields.io badge
 arc-verify render verify-report.json --format pr-comment --strict
 ```
+
+*(Prefer a one-off run without installing? Prefix any command with `uvx --from git+https://github.com/mbabby/arc-verify.git arc-verify ...`.)*
 
 ---
 

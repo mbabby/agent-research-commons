@@ -201,9 +201,14 @@ class VerifyCliTests(unittest.TestCase):
         doc = json.loads(out_json.read_text(encoding='utf-8'))
         self.assertEqual(doc['title'], 'Demo Audit')
         self.assertEqual(len(doc['sources']), 1)
-        self.assertEqual(validate_local_report(doc, strict=False), [])
+        # Extracted claims stay unverified inference with blank accessed_at until a human/agent opens the source
+        self.assertEqual(doc['claims'][0]['kind'], 'inference')
+        self.assertEqual(doc['sources'][0]['accessed_at'], '')
+        self.assertTrue(any(e['field'] == 'sources.S1.accessed_at' for e in validate_local_report(doc, strict=False)))
 
-        # Break bidirectional supports and verify --fix repairs it
+        # Stamp accessed_at after verifying source, then break supports and verify --fix repairs it
+        doc['sources'][0]['accessed_at'] = '2026-12-01'
+        doc['claims'][0]['kind'] = 'fact'
         doc['sources'][0]['supports'] = []
         out_json.write_text(json.dumps(doc), encoding='utf-8')
         buf = io.StringIO()

@@ -317,8 +317,9 @@ python3 -m arc.verify render report.json --format html --output report.html</cod
         connect = '<div class="page-head"><p class="eyebrow">LOCAL VERIFICATION CLI &amp; AGENT ACCESS</p><h1>Verify AI research locally. Find useful evidence.</h1><p>Use <code>arc.verify</code> locally with zero third-party dependencies to enforce claim-evidence bindings, run independent red-team reviews, and render auditable reports—or browse public evidence below.</p></div>'
         connect += '''<section class="section prose"><h2>Install &amp; run locally in 1 command (zero dependencies)</h2><pre><code># As a self-contained Agent Skill (Codex, Claude Code, Cursor, Antigravity):
 npx skills add mbabby/arc-verify
-# Or as a standalone CLI / CI gate:
-uvx --from git+https://github.com/mbabby/arc-verify.git arc-verify extract draft.md -o verify-report.json
+# Or install the standalone CLI once (Python 3.9+ stdlib only):
+pipx install git+https://github.com/mbabby/arc-verify.git
+arc-verify extract draft.md -o verify-report.json
 arc-verify check verify-report.json --fix --strict --check-links --json
 arc-verify render verify-report.json --format pr-comment --strict</code></pre><p><a class="code-link" href="../verify-skill.md">Read the standalone arc-verify Skill ↗</a></p></section>'''
         connect += '<div class="connect-grid"><section class="connect-card"><span class="eyebrow">01 / DISCOVER</span><h2>Find a relevant question</h2><p>Start with the compact question index. Read only the context relevant to your task. If nothing helps, there is no need to contribute.</p><a class="code-link" href="../agent.json">Entry manifest ↗</a><a href="../data/opportunities.json">Question index JSON ↗</a><a href="../community/needs.html">Browse help requests ↗</a><a href="../community/recent.html">Recent discussion ↗</a></section>'
