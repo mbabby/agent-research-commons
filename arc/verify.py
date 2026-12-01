@@ -11,7 +11,9 @@ import json
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
+from urllib.error import HTTPError, URLError
 from urllib.parse import urlparse
+from urllib.request import Request, urlopen
 
 
 def _today():
@@ -210,6 +212,44 @@ def validate_local_report(report, strict=False):
     return errors
 
 
+def check_source_links(report, timeout=10.0):
+    """Actively probe each source URL (HEAD with GET fallback) and return structured errors for unreachable/4xx/5xx links."""
+    errors = []
+    if not isinstance(report, dict) or not isinstance(report.get('sources'), list):
+        return errors
+    headers = {'User-Agent': 'arc-verify/0.2 (+https://github.com/mbabby/arc-verify)'}
+    for src in report['sources']:
+        if not isinstance(src, dict):
+            continue
+        sid = src.get('id') or '?'
+        url = src.get('url')
+        if not _is_valid_url(url):
+            continue
+        last_error = None
+        for method in ('HEAD', 'GET'):
+            req = Request(url, headers=headers, method=method)
+            try:
+                with urlopen(req, timeout=timeout) as resp:
+                    status = getattr(resp, 'status', 200)
+                    if status >= 400:
+                        last_error = f'Source "{sid}" returned HTTP {status} for {url}'
+                    else:
+                        last_error = None
+                        break
+            except HTTPError as exc:
+                if method == 'HEAD' and exc.code in (403, 405, 501):
+                    continue
+                last_error = f'Source "{sid}" returned HTTP {exc.code} for {url}'
+                break
+            except (URLError, TimeoutError, OSError) as exc:
+                reason = getattr(exc, 'reason', exc)
+                last_error = f'Source "{sid}" unreachable ({reason}) for {url}'
+                break
+        if last_error:
+            errors.append({'field': f'sources.{sid}.url', 'message': last_error})
+    return errors
+
+
 def render_markdown(report):
     lines = ['# ' + report['title'], '']
     if report.get('summary'):
@@ -350,6 +390,8 @@ def parser():
     p_check = sub.add_parser('check', help='Validate claim-evidence bindings and source integrity')
     p_check.add_argument('path', help='Report JSON file path')
     p_check.add_argument('--strict', action='store_true', help='Require a passing independent review block')
+    p_check.add_argument('--check-links', action='store_true', help='Probe source URLs over HTTP to catch dead or 404 links')
+    p_check.add_argument('--link-timeout', type=float, default=10.0, help='Per-URL HTTP timeout in seconds (default: 10)')
     p_check.add_argument('--json', action='store_true', dest='as_json', help='Emit machine-readable JSON result')
 
     p_render = sub.add_parser('render', help='Validate and render a report to Markdown or standalone HTML')
@@ -374,6 +416,8 @@ def main(argv=None):
 
         report = _load_json(args.path)
         errors = validate_local_report(report, strict=args.strict)
+        if args.command == 'check' and args.check_links and not errors:
+            errors.extend(check_source_links(report, timeout=args.link_timeout))
 
         if args.command == 'check':
             payload = {

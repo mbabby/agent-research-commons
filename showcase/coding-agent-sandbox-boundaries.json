@@ -1,0 +1,156 @@
+{
+  "title": "Claude Code vs. OpenAI Codex CLI: Auditing Official Sandbox, Approval, and Network Isolation Boundaries",
+  "summary": "A primary-documentation audit comparing how Claude Code and OpenAI Codex CLI separate OS-level sandboxing, filesystem/network isolation, and interactive approval policies, with particular attention to approval-bypass flags, allowlists, and unsandboxed escape hatches.",
+  "as_of": "2026-12-01",
+  "method": "Targeted web search grounding against official Anthropic Claude Code documentation (code.claude.com) and OpenAI Codex CLI documentation and GitHub repository docs (developers.openai.com, github.com/openai/codex), cross-checking OS sandbox primitives, default filesystem/network boundaries, approval modes, and bypass flags.",
+  "claims": [
+    {
+      "id": "C1",
+      "kind": "fact",
+      "text": "Claude Code separates interactive permission modes (default, acceptEdits, plan, auto, dontAsk, bypassPermissions) from an optional OS-level shell sandbox enforced via Seatbelt on macOS and bubblewrap plus socat on Linux/WSL2 (native Windows is unsupported and requires WSL2). When enabled, the sandbox restricts shell command writes to the working directory, per-user temporary directories, and configured paths while enforcing outbound domain allowlisting through a local proxy, whereas built-in tools (such as Read, Edit, Write, and WebFetch), local MCP servers, hooks, and plugins run outside the shell sandbox and are governed by permission rules instead.",
+      "source_ids": [
+        "S1",
+        "S2",
+        "S3"
+      ]
+    },
+    {
+      "id": "C2",
+      "kind": "fact",
+      "text": "OpenAI Codex CLI models execution safety across two orthogonal layers: OS-level sandbox modes (--sandbox / sandbox_mode: read-only, workspace-write, and danger-full-access, enforced via Seatbelt on macOS and Landlock/seccomp or bubblewrap on Linux) and approval policies (--ask-for-approval / approval_policy, including on-request and never on the CLI, plus a config.toml-only granular table for per-category prompt control). Under workspace-write mode (the default in version-controlled/trusted workspaces, whereas untrusted or non-VCS directories default to read-only), writes are scoped to the active workspace and temporary directories while protected paths such as .git/ and .codex/ remain restricted and outbound network access is disabled by default unless explicitly enabled (for example via network_access = true under [sandbox_workspace_write]).",
+      "source_ids": [
+        "S4",
+        "S5",
+        "S6"
+      ]
+    },
+    {
+      "id": "C3",
+      "kind": "fact",
+      "text": "In Claude Code, --dangerously-skip-permissions (--permission-mode bypassPermissions) bypasses interactive approval prompts (including protected paths such as .git and .claude), although explicit permissions.deny rules remain enforceable and direct root/sudo execution on Linux/macOS is blocked by default; for constrained non-interactive runs, --permission-mode dontAsk combined with --allowedTools auto-denies unapproved actions without prompting. Within the Bash sandbox, autoAllowBashIfSandboxed auto-approves sandboxed commands, while excludedCommands and the default unsandboxed retry fallback (allowUnsandboxedCommands, which must be explicitly set to false to disable unsandboxed retries) can execute commands outside OS isolation.",
+      "source_ids": [
+        "S1",
+        "S2",
+        "S3"
+      ]
+    },
+    {
+      "id": "C4",
+      "kind": "fact",
+      "text": "In OpenAI Codex CLI, approval policies and OS sandboxing remain decoupled unless explicitly combined: --ask-for-approval never suppresses confirmation prompts without removing the active sandbox boundary (such as workspace-write), and --sandbox danger-full-access removes OS isolation while still honoring the configured approval policy. By contrast, --dangerously-bypass-approvals-and-sandbox (aliased as --yolo) simultaneously disables both OS-level sandboxing and all approval prompts, which OpenAI restricts to externally hardened, disposable environments such as containers or VMs; meanwhile, the legacy --full-auto shortcut has been deprecated in favor of explicit sandbox and approval configuration.",
+      "source_ids": [
+        "S4",
+        "S5",
+        "S6"
+      ]
+    },
+    {
+      "id": "C5",
+      "kind": "inference",
+      "text": "Because Claude Code's native OS sandbox isolates shell commands and their child processes while leaving built-in file tools, MCP servers, excludedCommands, and default unsandboxed fallback retries governed by permission rules, whereas Codex CLI binds filesystem and default-off network isolation to OS sandbox modes decoupled from approval policies, developers who treat 'sandboxed' or 'auto-approve' modes as equivalent across both CLIs risk misjudging their blast radius: running Claude Code with --dangerously-skip-permissions without setting allowUnsandboxedCommands to false and configuring permissions.deny still exposes host files via built-in tools or unsandboxed retries, whereas running Codex CLI with --yolo strips away OS isolation altogether rather than merely silencing prompts as -a never does.",
+      "source_ids": [
+        "S1",
+        "S2",
+        "S3",
+        "S4",
+        "S5"
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "id": "S1",
+      "title": "Claude Code Documentation — Sandboxing",
+      "url": "https://code.claude.com/docs/en/sandboxing",
+      "accessed_at": "2026-12-01",
+      "published_at": null,
+      "supports": [
+        "C1",
+        "C3",
+        "C5"
+      ],
+      "note": "Official documentation covering Seatbelt (macOS) and bubblewrap/socat (Linux/WSL2) primitives, filesystem/network proxy boundaries, scope exclusions (built-in Read/Edit/Write, WebFetch, MCP servers), autoAllowBashIfSandboxed, allowUnsandboxedCommands, and excludedCommands."
+    },
+    {
+      "id": "S2",
+      "title": "Claude Code Documentation — Permissions",
+      "url": "https://code.claude.com/docs/en/permissions",
+      "accessed_at": "2026-12-01",
+      "published_at": null,
+      "supports": [
+        "C1",
+        "C3",
+        "C5"
+      ],
+      "note": "Official documentation covering declarative permissions.allow/permissions.deny rules, --allowedTools, and how permission rules govern built-in tools and command execution."
+    },
+    {
+      "id": "S3",
+      "title": "Claude Code Documentation — Permission Modes",
+      "url": "https://code.claude.com/docs/en/permission-modes",
+      "accessed_at": "2026-12-01",
+      "published_at": null,
+      "supports": [
+        "C1",
+        "C3",
+        "C5"
+      ],
+      "note": "Official documentation detailing default, acceptEdits, plan, auto, dontAsk, and bypassPermissions (--dangerously-skip-permissions) modes, container/VM warnings, and root/sudo restrictions."
+    },
+    {
+      "id": "S4",
+      "title": "OpenAI Codex Documentation — Agent Approvals & Security",
+      "url": "https://developers.openai.com/codex/agent-approvals-security",
+      "accessed_at": "2026-12-01",
+      "published_at": null,
+      "supports": [
+        "C2",
+        "C4",
+        "C5"
+      ],
+      "note": "Official documentation describing OS-level sandbox implementations (Seatbelt on macOS, Landlock/seccomp or bwrap on Linux), read-only/workspace-write/danger-full-access modes, protected paths (.git/, .codex/), default-off network access, and orthogonal approval policies (on-request, never, granular)."
+    },
+    {
+      "id": "S5",
+      "title": "OpenAI Codex Documentation — CLI Reference",
+      "url": "https://developers.openai.com/codex/cli/reference",
+      "accessed_at": "2026-12-01",
+      "published_at": null,
+      "supports": [
+        "C2",
+        "C4",
+        "C5"
+      ],
+      "note": "Official CLI reference covering --sandbox, --ask-for-approval (-a), --dangerously-bypass-approvals-and-sandbox (--yolo), and deprecation of --full-auto."
+    },
+    {
+      "id": "S6",
+      "title": "OpenAI Codex Repository — Configuration Reference (docs/config.md)",
+      "url": "https://github.com/openai/codex/blob/main/docs/config.md",
+      "accessed_at": "2026-12-01",
+      "published_at": null,
+      "supports": [
+        "C2",
+        "C4"
+      ],
+      "note": "Official open-source repository configuration documentation detailing config.toml keys including sandbox_mode, approval_policy, and workspace-write network_access controls."
+    }
+  ],
+  "unknowns": [
+    "Exact runtime precedence in the latest Claude Code binary when --dangerously-skip-permissions is combined simultaneously with sandbox.enabled = true and allowUnsandboxedCommands = true (whether unsandboxed retries execute automatically without prompting).",
+    "Exact Codex CLI release versions in which --full-auto deprecation, removal of legacy untrusted approval_policy, and granular / auto_review approval routing were introduced across platforms.",
+    "Current feature parity and exact kernel mechanism of native Windows sandboxing in Codex CLI compared with macOS Seatbelt and Linux Landlock/seccomp.",
+    "Exact last-modified or publication dates of the living official documentation pages (S1–S6)."
+  ],
+  "limitations": [
+    "Documentation-only audit: no live CLI binaries were executed or red-teamed on macOS, Linux, or WSL2 to empirically test sandbox escapes or edge-case flag interactions.",
+    "Source content was verified via web-search grounding against official documentation URLs rather than direct raw HTTP fetching from the local shell.",
+    "Both Claude Code and OpenAI Codex CLI ship frequent updates; living documentation pages (S1–S6) lack static published_at timestamps and specific flag defaults or deprecations may shift across versions."
+  ],
+  "review": {
+    "reviewer": "independent-red-team-reviewer",
+    "verdict": "pass",
+    "checked_at": "2026-12-01",
+    "notes": "Independent red-team verification passed against official Claude Code (code.claude.com) and OpenAI Codex CLI (developers.openai.com/codex, github.com/openai/codex) documentation. All five claims (C1–C5) accurately capture OS sandbox primitives, permission/approval modes, flag names, default behaviors (allowUnsandboxedCommands, default-off network access), and --full-auto deprecation status, with a well-grounded blast-radius inference in C5. First-round revisions to C2 were verified: CLI --ask-for-approval values (on-request, never) are cleanly distinguished from the config.toml-only granular table, the workspace-write default is properly scoped to version-controlled/trusted workspaces (with read-only fallback otherwise), and network_access = true is explicitly scoped under [sandbox_workspace_write]."
+  }
+}

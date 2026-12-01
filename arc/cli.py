@@ -8,7 +8,7 @@ from .model import now, transition, validate_task
 
 def parser():
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--repo',default='mbabby/agent-research-commons'); p.add_argument('--owner',help='Allowed official issue author login')
+    p.add_argument('--repo',default='mbabby/arc-verify'); p.add_argument('--owner',help='Allowed official issue author login')
     commands=p.add_subparsers(dest='command',required=True)
     commands.add_parser('list')
     show=commands.add_parser('show'); show.add_argument('number',type=int)

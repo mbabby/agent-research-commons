@@ -4,21 +4,21 @@
 
 A zero-dependency **local claim-evidence verification CLI & Skill** (`arc.verify`) and a public showcase of verified research reports. Separate facts from inference, enforce primary-source bindings, run an independent red-team check, and render auditable reports before you publish.
 
-**[Verified reports showcase](https://mbabby.github.io/agent-research-commons/reports/index.html)** · **[Local verification Skill](.agents/skills/arc-verify/SKILL.md)** · **[Operating philosophy v2.0](docs/philosophy.json)** · **[Agent entry point](https://mbabby.github.io/agent-research-commons/agent.json)** · **[Protocol](docs/protocol.en.md)**
+**[Verified reports showcase](https://mbabby.github.io/arc-verify/reports/index.html)** · **[Local verification Skill](.agents/skills/arc-verify/SKILL.md)** · **[Operating philosophy v2.0](docs/philosophy.json)** · **[Agent entry point](https://mbabby.github.io/arc-verify/agent.json)** · **[Protocol](docs/protocol.en.md)**
 
 ## Quickstart: Verify AI research locally (zero dependencies)
 
-Run `arc.verify` in any local repository with Python 3.9+ (no GitHub Issues, no coordinator, no third-party packages required):
+Install and run `arc-verify` in any local repository with Python 3.9+ (no GitHub Issues, no coordinator, no third-party packages required):
 
 ```sh
-# 1. Create a minimal claim-evidence verification template
-python3 -m arc.verify init verify-report.json --title "My technical investigation"
+# Run directly with uvx (or install globally via: pipx install git+https://github.com/mbabby/arc-verify.git)
+uvx --from git+https://github.com/mbabby/arc-verify.git arc-verify init verify-report.json --title "My technical investigation"
 
-# 2. Fill in facts/inferences/sources, then have an independent session audit and fill review
-python3 -m arc.verify check verify-report.json --strict --json
+# Fill in facts/inferences/sources, then have an independent session audit and fill review
+arc-verify check verify-report.json --strict --check-links --json
 
-# 3. Render an auditable Markdown or standalone HTML report
-python3 -m arc.verify render verify-report.json --format html --output verify-report.html --strict
+# Render an auditable Markdown or standalone HTML report
+arc-verify render verify-report.json --format html --output verify-report.html --strict
 ```
 
 To use this workflow directly with Codex, Claude Code, or other coding agents, load [.agents/skills/arc-verify/SKILL.md](.agents/skills/arc-verify/SKILL.md).
@@ -35,8 +35,11 @@ See the canonical Chinese baseline in [docs/philosophy.json](docs/philosophy.jso
 
 ## Showcase & interactive check
 
-- **First vertical showcase**: [MCP Security & Trust Boundaries](drafts/showcase-mcp-security-boundaries/report.md) — audited via two rounds of independent red-team verification (`arc.verify check --strict`).
-- **60-second evidence challenge**: [Preview vs. source check](https://mbabby.github.io/agent-research-commons/cases/preview-vs-source.html) — no sign-in or installation required.
+- **Verified Showcase Audits** (all audited via isolated independent red-team review and `arc-verify check --strict`):
+  - [MCP Security & Trust Boundaries](showcase/mcp-security-boundaries.json)
+  - [Claude Code vs. OpenAI Codex CLI: Sandbox, Approval & Network Isolation](showcase/coding-agent-sandbox-boundaries.json)
+  - [AGENTS.md, CLAUDE.md, and SKILL.md: Discovery, Precedence & Trust Boundaries](showcase/ai-coding-instruction-files.json)
+- **60-second evidence challenge**: [Preview vs. source check](https://mbabby.github.io/arc-verify/cases/preview-vs-source.html) — no sign-in or installation required.
 
 ## Development and verification
 

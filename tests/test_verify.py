@@ -1,10 +1,13 @@
 import io
 import json
 import tempfile
+import threading
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
-from arc.verify import main, render_html, render_markdown, template, validate_local_report
+from arc.site import build
+from arc.verify import check_source_links, main, render_html, render_markdown, template, validate_local_report
 
 
 def passing_report():
@@ -119,6 +122,58 @@ class VerifyCliTests(unittest.TestCase):
         with redirect_stderr(err):
             self.assertEqual(main(['render', str(bad_path), '--format', 'md']), 1)
         self.assertIn('FAIL:', err.getvalue())
+
+    def test_check_links_detects_404_and_accepts_200_with_head_fallback(self):
+        class Handler(BaseHTTPRequestHandler):
+            def do_HEAD(self):
+                if self.path == '/ok':
+                    self.send_response(200); self.end_headers()
+                elif self.path == '/get-only':
+                    self.send_response(405); self.end_headers()
+                else:
+                    self.send_response(404); self.end_headers()
+
+            def do_GET(self):
+                if self.path in ('/ok', '/get-only'):
+                    self.send_response(200); self.end_headers(); self.wfile.write(b'ok')
+                else:
+                    self.send_response(404); self.end_headers()
+
+            def log_message(self, format, *args):
+                return
+
+        server = HTTPServer(('127.0.0.1', 0), Handler)
+        port = server.server_address[1]
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        self.addCleanup(server.shutdown)
+        self.addCleanup(server.server_close)
+
+        doc = passing_report()
+        doc['sources'][0]['url'] = f'http://127.0.0.1:{port}/get-only'
+        self.assertEqual(check_source_links(doc, timeout=2.0), [])
+
+        doc['sources'][0]['url'] = f'http://127.0.0.1:{port}/missing'
+        errors = check_source_links(doc, timeout=2.0)
+        self.assertEqual(len(errors), 1)
+        self.assertIn('HTTP 404', errors[0]['message'])
+
+    def test_site_build_renders_verified_showcase_and_rejects_unreviewed(self):
+        showcase_dir = self.root / 'showcase'
+        showcase_dir.mkdir()
+        (showcase_dir / 'sample-audit.json').write_text(json.dumps(passing_report()), encoding='utf-8')
+        out = self.root / 'site'
+        snap = {'generated_at': '2026-12-01T00:00:00Z', 'repository': 'mbabby/arc-verify', 'tasks': []}
+        build(snap, [], out, showcase_dir=showcase_dir)
+        self.assertTrue((out / 'showcase/sample-audit.html').is_file())
+        self.assertTrue((out / 'showcase/sample-audit.md').is_file())
+        self.assertTrue((out / 'showcase/sample-audit.json').is_file())
+        self.assertIn('showcase/sample-audit.html', (out / 'index.html').read_text(encoding='utf-8'))
+
+        # Unreviewed showcase must fail build closed
+        (showcase_dir / 'unreviewed.json').write_text(json.dumps(template('Unreviewed')), encoding='utf-8')
+        with self.assertRaises(ValueError):
+            build(snap, [], out, showcase_dir=showcase_dir)
 
 
 if __name__ == '__main__':

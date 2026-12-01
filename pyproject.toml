@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "arc-verify"
+version = "0.2.0"
+description = "Zero-dependency local claim-evidence verification CLI and auditable report renderer."
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = []
+
+[project.urls]
+Homepage = "https://mbabby.github.io/arc-verify/"
+Repository = "https://github.com/mbabby/arc-verify"
+
+[project.scripts]
+arc-verify = "arc.verify:main"
+
+[tool.setuptools.packages.find]
+include = ["arc*"]

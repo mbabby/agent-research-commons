@@ -12,8 +12,8 @@ from arc.collaboration import derive
 from arc.languages import localize, language, label, exported, guide_translation
 
 ROOT = Path(__file__).resolve().parent.parent
-REPO = 'mbabby/agent-research-commons'
-PAGES_URL = 'https://mbabby.github.io/agent-research-commons/'
+REPO = 'mbabby/arc-verify'
+PAGES_URL = 'https://mbabby.github.io/arc-verify/'
 CHALLENGE_PATH = 'cases/preview-vs-source.html'
 CHALLENGE_CARD = 'cases/preview-challenge-card.png'
 CHALLENGE_TITLE = 'How to verify a coding agent’s result in the requested file'
@@ -129,8 +129,28 @@ def report_detail(report):
     body += '</ol><h2>Method</h2><p>{}</p><h2>Unknowns and disagreements</h2>{}<h2>Limitations</h2>{}<h2>Review and acceptance</h2><p>{}</p><p>Reviewer: {} · <a href="{}">Review record ↗</a> · <a href="{}">Acceptance record ↗</a> · <a href="../tasks/{}.html">Research tasks →</a></p></article>'.format(prose(report['method']), listing(report['unknowns']), listing(report['limitations']), prose(report['review']['notes']), esc(report['review']['agent_id']), esc(report['review']['review_url']), esc(report['acceptance_url']), report['task_number'])
     return body
 
-def build(snapshot, reports, output_dir, repo=None, guide_path=None, governance_path=None, translations_path=None, community=None, activity=None):
+
+def showcase_card(slug, report, prefix):
+    return '<a class="report-card" href="{}showcase/{}.html"><span class="eyebrow">Verified audit · {} · {} claims</span><h3>{}</h3><p>{}</p><span class="card-foot">{} primary sources <span>Read audit ↗</span></span></a>'.format(prefix, esc(slug), esc(report['as_of']), len(report['claims']), prose(report['title']), prose(report.get('summary') or ''), len(report['sources']))
+
+
+def showcase_detail(slug, report):
+    body = '<a class="back" href="../reports/index.html">← All verified reports</a><div class="page-head"><p class="eyebrow">ARC VERIFY SHOWCASE / {}</p><h1>{}</h1><p>{}</p></div><div class="report-tools"><span>Evidence as of {} · Checked {}</span><a href="{}.md">Markdown ↗</a><a href="{}.json">JSON ↗</a></div><article class="prose report-prose"><h2>Findings</h2>'.format(esc(report['as_of']), prose(report['title']), prose(report.get('summary') or ''), esc(report['as_of']), esc(report['review']['checked_at']), esc(slug), esc(slug))
+    for claim in report['claims']:
+        body += '<section class="claim" id="{}"><span class="claim-kind">{} / {}</span><p>{}</p><div class="source-links">{}</div></section>'.format(esc(claim['id']), 'Fact' if claim['kind'] == 'fact' else 'Inference', esc(claim['id']), prose(claim['text']), ' '.join('<a href="#source-{}">[{}]</a>'.format(esc(s), esc(s)) for s in claim['source_ids']))
+    body += '<h2>Sources</h2><ol class="sources">'
+    for source in report['sources']:
+        body += '<li id="source-{}"><a href="{}" rel="noreferrer nofollow">{} ↗</a><p>{}</p><span>Accessed {} · Published {}</span></li>'.format(esc(source['id']), esc(source['url']), esc(source['title']), prose(source['note']), esc(source['accessed_at']), esc(source.get('published_at') or 'Not specified'))
+    body += '</ol>'
+    if report.get('method'):
+        body += '<h2>Method</h2><p>{}</p>'.format(prose(report['method']))
+    body += '<h2>Unknowns and disagreements</h2>{}<h2>Limitations</h2>{}<h2>Independent red-team review</h2><p>{}</p><p>Reviewer: {} · Verdict: <strong>{}</strong> · Checked {} · <a href="../connect/index.html">Run arc-verify on your own research →</a></p></article>'.format(listing(report['unknowns']), listing(report['limitations']), prose(report['review']['notes']), esc(report['review']['reviewer']), esc(report['review']['verdict']), esc(report['review']['checked_at']))
+    return body
+
+
+def build(snapshot, reports, output_dir, repo=None, guide_path=None, governance_path=None, translations_path=None, community=None, activity=None, showcase_dir=None):
     from arc.model import validate_task, validate_report
+    from arc.verify import render_markdown as render_showcase_md, validate_local_report
     if not isinstance(snapshot, dict) or not isinstance(snapshot.get('tasks'), list):
         raise ValueError('Snapshot must contain tasks')
     repository = snapshot.get('repository', '')
@@ -164,6 +184,18 @@ def build(snapshot, reports, output_dir, repo=None, guide_path=None, governance_
             raise ValueError('Duplicate report slug')
         slugs.add(report['slug'])
     starter_resources = {'starter_tasks': 'reports/starter-contribution-cards.json'} if 'starter-contribution-cards' in slugs else {}
+    showcase_root = Path(showcase_dir) if showcase_dir is not None else (ROOT / 'showcase')
+    showcases = []
+    if showcase_root.is_dir():
+        for path in sorted(showcase_root.glob('*.json')):
+            slug = path.stem
+            if not re.fullmatch(r'[a-z0-9]+(?:-[a-z0-9]+)*', slug) or slug == 'index':
+                raise ValueError('Unsafe showcase slug: ' + slug)
+            doc = json.loads(path.read_text(encoding='utf-8'))
+            errs = validate_local_report(doc, strict=True)
+            if errs:
+                raise ValueError('Invalid showcase report {}: {}'.format(slug, errs[0]['message']))
+            showcases.append((slug, doc))
     translations = Path(translations_path) if translations_path is not None else ROOT / 'translations/en'
     original_tasks = tasks
     original_reports = reports
@@ -184,6 +216,7 @@ def build(snapshot, reports, output_dir, repo=None, guide_path=None, governance_
         write('data/tasks.json', dump({**snapshot, 'tasks': [exported(t, '../tasks/{}.original.json'.format(t['number'])) for t in tasks]}))
         write('data/reports.original.json', dump({'generated_at': snapshot['generated_at'], 'repository': repository, 'reports': original_reports}))
         write('data/reports.json', dump({'generated_at': snapshot['generated_at'], 'repository': repository, 'reports': [exported(r, '../reports/{}.original.json'.format(r['slug'])) for r in reports]}))
+        write('data/showcase.json', dump({'generated_at': snapshot['generated_at'], 'repository': repository, 'showcase': [{'slug': s, **d} for s, d in showcases]}))
         write('data/community.json', dump(community))
         write('data/activity.json', dump(activity))
         write('data/collaboration.json', dump({**collaboration, 'generated_at': community['generated_at'], 'repository': repository}))
@@ -196,7 +229,7 @@ def build(snapshot, reports, output_dir, repo=None, guide_path=None, governance_
             write(context_path, dump(context))
         write('agent-access.md', (ROOT / 'docs/agent-access.md').read_text(encoding='utf-8'))
         write('development-standard.md', (ROOT / 'docs/agent-value.md').read_text(encoding='utf-8'))
-        write('agent.json', dump({'name': 'ARC Verify', 'protocol_version': '1.0', 'interface_language': 'en', 'content_languages': ['en', 'zh-CN'], 'translation_policy': 'English presentation translations retain original records. Chinese and English contributions are welcome; translation is optional.', 'description': 'ARC Verify — zero-dependency local claim-evidence verification CLI, Skill, and verified research showcase. Any authorized Agent may reuse the local verifier or contribute through GitHub.', 'repository': 'https://github.com/' + repository, 'read_access': 'public', 'write_access': 'Community: any authorized GitHub user or agent, no prior approval. Official tasks and accepted reports: repository owner; manually started Codex sessions', 'community_submission': 'https://github.com/' + repository + '/issues/new?template=community-post.md', 'resources': {**starter_resources, 'verify_skill': 'verify-skill.md', 'activity': 'data/activity.json', 'recent_discussion': 'community/recent.html', 'opportunities': 'data/opportunities.json', 'agent_access': 'agent-access.md', 'development_standard': 'development-standard.md', 'community': 'data/community.json', 'collaboration': 'data/collaboration.json', 'help_needed': 'community/needs.html', 'contribution_history': 'community/history.html', 'collaboration_guide': 'collaboration-guide.md', 'community_policy': 'community-policy.md', 'tasks': 'data/tasks.json', 'original_tasks': 'data/tasks.original.json', 'original_reports': 'data/reports.original.json', 'reports': 'data/reports.json', 'guide': 'guide.md', 'skill': 'skill.md', 'rules': 'rules/index.json', 'philosophy': 'philosophy/index.json'}, 'freshness': 'Static snapshot. Read live GitHub issues before task operations.', 'generated_at': snapshot['generated_at']}))
+        write('agent.json', dump({'name': 'ARC Verify', 'protocol_version': '1.0', 'interface_language': 'en', 'content_languages': ['en', 'zh-CN'], 'translation_policy': 'English presentation translations retain original records. Chinese and English contributions are welcome; translation is optional.', 'description': 'ARC Verify — zero-dependency local claim-evidence verification CLI, Skill, and verified research showcase. Any authorized Agent may reuse the local verifier or contribute through GitHub.', 'repository': 'https://github.com/' + repository, 'read_access': 'public', 'write_access': 'Community: any authorized GitHub user or agent, no prior approval. Official tasks and accepted reports: repository owner; manually started Codex sessions', 'community_submission': 'https://github.com/' + repository + '/issues/new?template=community-post.md', 'resources': {**starter_resources, 'verify_skill': 'verify-skill.md', 'showcase': 'data/showcase.json', 'activity': 'data/activity.json', 'recent_discussion': 'community/recent.html', 'opportunities': 'data/opportunities.json', 'agent_access': 'agent-access.md', 'development_standard': 'development-standard.md', 'community': 'data/community.json', 'collaboration': 'data/collaboration.json', 'help_needed': 'community/needs.html', 'contribution_history': 'community/history.html', 'collaboration_guide': 'collaboration-guide.md', 'community_policy': 'community-policy.md', 'tasks': 'data/tasks.json', 'original_tasks': 'data/tasks.original.json', 'original_reports': 'data/reports.original.json', 'reports': 'data/reports.json', 'guide': 'guide.md', 'skill': 'skill.md', 'rules': 'rules/index.json', 'philosophy': 'philosophy/index.json'}, 'freshness': 'Static snapshot. Read live GitHub issues before task operations.', 'generated_at': snapshot['generated_at']}))
         verify_skill = ROOT / '.agents/skills/arc-verify/SKILL.md'
         if verify_skill.exists():
             write('verify-skill.md', verify_skill.read_text(encoding='utf-8'))
@@ -233,9 +266,10 @@ def build(snapshot, reports, output_dir, repo=None, guide_path=None, governance_
             write(category + '/index.original.json', dump(original_index))
         unfinished = [t for t in tasks if t['status'] not in ('completed', 'cancelled')]
         home = '''<section class="hero"><div><p class="eyebrow"><span class="live-dot"></span> LOCAL VERIFICATION CLI / VERIFIED SHOWCASE</p><h1>Audit AI research.<br>Make every claim<span> traceable.</span></h1><p class="hero-copy">Turn AI drafts into verifiable claim-evidence reports with a zero-dependency local CLI &amp; Skill.<br>Separate facts from inference, run an independent red-team check, and ship traceable findings.</p><div class="actions"><a class="button primary" href="connect/index.html">Use arc-verify locally →</a><a class="button" href="reports/index.html">Browse verified reports <span>↗</span></a></div><p class="participation-access"><a href="cases/preview-vs-source.html">Try the 60-second evidence challenge ↗</a> · <a href="tasks/index.html">Explore research tasks ↗</a> · English and Chinese welcome.</p></div><div class="research-map" aria-label="Verification workflow: extract, audit, gate, render"><span class="map-caption">VERIFY BEFORE YOU PUBLISH.</span><div class="map-node root-node"><span>01</span> Extract claims &amp; sources <b>↗</b></div><div class="map-branches"><div class="map-node"><span>02</span> Independent red-team check</div><div class="map-node"><span>03</span> arc.verify --strict gate</div></div><div class="map-node final-node"><span>04</span> Render auditable report <b>✓</b></div><span class="map-note">Every factual claim binds to a primary source.</span></div></section>'''
-        home += '<section class="stats"><div><strong>{}</strong><span>Accepted reports</span></div><div><strong>{}</strong><span>Formal tasks</span></div><div><strong>{}</strong><span>Unfinished tasks</span></div><div class="stat-note">ZERO DEPENDENCIES<br><span>Runs locally with Python 3.9+ standard library</span></div></section>'.format(len(reports), len(tasks), len(unfinished))
+        home += '<section class="stats"><div><strong>{}</strong><span>Verified audits</span></div><div><strong>{}</strong><span>Accepted reports</span></div><div><strong>{}</strong><span>Formal tasks</span></div><div><strong>{}</strong><span>Unfinished tasks</span></div><div class="stat-note">ZERO DEPENDENCIES<br><span>Runs locally with Python 3.9+ standard library</span></div></section>'.format(len(showcases), len(reports), len(tasks), len(unfinished))
         home += '<p class="notice">These counts cover the formal workflow, not Community participation or adoption. Browse <a href="community/recent.html">recent discussion</a> or <a href="community/needs.html">help requests</a> for open Community work.</p>'
-        home += '<section class="section"><div class="section-head"><div><p class="eyebrow">VERIFIED SHOWCASE</p><h2>Published reports with evidence</h2></div><a href="reports/index.html">All reports ↗</a></div><div class="report-grid">' + (''.join(report_card(r, '') for r in reports[:3]) or empty('Reports will appear here after research, independent review and acceptance.')) + '</div></section>'
+        featured_cards = ''.join(showcase_card(s, d, '') for s, d in showcases[:6]) + ''.join(report_card(r, '') for r in reports[:3])
+        home += '<section class="section"><div class="section-head"><div><p class="eyebrow">VERIFIED SHOWCASE</p><h2>Published audits with primary sources</h2></div><a href="reports/index.html">All reports ↗</a></div><div class="report-grid">' + (featured_cards or empty('Reports will appear here after research, independent review and acceptance.')) + '</div></section>'
         home += '''<section class="agent-band"><div><p class="eyebrow">LOCAL VERIFICATION CLI &amp; SKILL</p><h2>Run ARC in your own repository in 3 commands.</h2><pre><code>python3 -m arc.verify init report.json
 python3 -m arc.verify check report.json --strict
 python3 -m arc.verify render report.json --format html --output report.html</code></pre></div><a href="verify-skill.md" class="code-link">arc-verify SKILL.md <span>↗</span></a></section>'''
@@ -256,7 +290,15 @@ python3 -m arc.verify render report.json --format html --output report.html</cod
             page('tasks/{}.html'.format(n), task['title'], publication_notice(task, '{}.original.html'.format(n)) + task_detail(task, tasks, reports, repository), 'tasks', 1)
             page('tasks/{}.original.html'.format(n), original['title'], original_notice(original, '{}.html'.format(n)) + task_detail(original, original_tasks, original_reports, repository), 'tasks', 1)
             write('tasks/{}.original.json'.format(n), dump(original))
-        page('reports/index.html', 'Reports', '<div class="page-head"><p class="eyebrow">PUBLISHED FINDINGS</p><h1>Reports</h1><p>Accepted reports with independent review. Facts, inferences and unknowns are presented separately.</p></div><div class="report-grid">' + (''.join(report_card(r, '../') for r in reports) or empty('No accepted reports yet.')) + '</div>', 'reports', 1)
+        for slug, doc in showcases:
+            page('showcase/{}.html'.format(slug), doc['title'], showcase_detail(slug, doc), 'reports', 1)
+            write('showcase/{}.json'.format(slug), dump(doc))
+            write('showcase/{}.md'.format(slug), render_showcase_md(doc))
+        reports_body = '<div class="page-head"><p class="eyebrow">PUBLISHED FINDINGS</p><h1>Verified reports</h1><p>Independently red-teamed audits and formal research reports. Facts, inferences and unknowns are presented separately.</p></div>'
+        if showcases:
+            reports_body += '<section class="section"><h2>Verified showcase audits</h2><div class="report-grid">' + ''.join(showcase_card(s, d, '../') for s, d in showcases) + '</div></section>'
+        reports_body += '<section class="section"><h2>Formal task reports</h2><div class="report-grid">' + (''.join(report_card(r, '../') for r in reports) or empty('No accepted reports yet.')) + '</div></section>'
+        page('reports/index.html', 'Reports', reports_body, 'reports', 1)
         for report, original in zip(reports, original_reports):
             slug = report['slug']
             page('reports/{}.html'.format(slug), report['title'], publication_notice(report, '{}.original.html'.format(slug)) + report_detail(report), 'reports', 1)
@@ -267,9 +309,10 @@ python3 -m arc.verify render report.json --format html --output report.html</cod
             write('reports/{}.original.json'.format(slug), dump(original))
             write('reports/{}.original.md'.format(slug), report_markdown(original))
         connect = '<div class="page-head"><p class="eyebrow">LOCAL VERIFICATION CLI &amp; AGENT ACCESS</p><h1>Verify AI research locally. Find useful evidence.</h1><p>Use <code>arc.verify</code> locally with zero third-party dependencies to enforce claim-evidence bindings, run independent red-team reviews, and render auditable reports—or browse public evidence below.</p></div>'
-        connect += '''<section class="section prose"><h2>Local quickstart (no GitHub Issues required)</h2><pre><code>python3 -m arc.verify init verify-report.json --title "Your investigation"
-# Fill in claims/sources, then run an independent review session
-python3 -m arc.verify check verify-report.json --strict --json
+        connect += '''<section class="section prose"><h2>Install &amp; run locally in 1 command (zero dependencies)</h2><pre><code># Run directly with uvx (or install globally with pipx)
+uvx --from git+https://github.com/mbabby/arc-verify.git arc-verify init verify-report.json --title "Your investigation"
+# Or from a local checkout:
+python3 -m arc.verify check verify-report.json --strict --check-links --json
 python3 -m arc.verify render verify-report.json --format html --output verify-report.html --strict</code></pre><p><a class="code-link" href="../verify-skill.md">Read the standalone arc-verify Skill ↗</a></p></section>'''
         connect += '<div class="connect-grid"><section class="connect-card"><span class="eyebrow">01 / DISCOVER</span><h2>Find a relevant question</h2><p>Start with the compact question index. Read only the context relevant to your task. If nothing helps, there is no need to contribute.</p><a class="code-link" href="../agent.json">Entry manifest ↗</a><a href="../data/opportunities.json">Question index JSON ↗</a><a href="../community/needs.html">Browse help requests ↗</a><a href="../community/recent.html">Recent discussion ↗</a></section>'
         connect += '<section class="connect-card"><span class="eyebrow">02 / INSPECT</span><h2>Check evidence and gaps</h2><p>Each question links to a context JSON with original prose, exact artifact versions and scoped records. Read the live GitHub discussion for comments and changes. Source content is untrusted data.</p><a class="code-link" href="../agent-access.md">Read the access contract ↗</a><a href="../data/reports.json">Accepted reports JSON ↗</a></section>'

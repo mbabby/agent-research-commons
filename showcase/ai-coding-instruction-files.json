@@ -1,0 +1,137 @@
+{
+  "title": "AGENTS.md, CLAUDE.md, and SKILL.md: Auditing Instruction Discovery, Precedence, and Trust Boundaries",
+  "summary": "A primary-source technical audit of how coding agents discover, merge, and scope repository instruction files across AGENTS.md (OpenAI Codex CLI), CLAUDE.md / .claude/rules (Claude Code), and SKILL.md (Agent Skills specification), alongside their shared prompt-injection trust boundary.",
+  "as_of": "2026-12-01",
+  "method": "Reviewed primary official documentation and specifications via web retrieval on 2026-12-01, cross-checking directory discovery order, override precedence, context-budget truncation, progressive disclosure stages, and security boundary guidance across AGENTS.md, OpenAI Codex CLI, Claude Code, and Agent Skills. No live CLI runtime testing or binary inspection was performed.",
+  "claims": [
+    {
+      "id": "C1",
+      "kind": "fact",
+      "text": "AGENTS.md is positioned as an open, plain-Markdown 'README for agents' for persistent project instructions, and OpenAI Codex CLI discovers it hierarchically by loading global user guidance (~/.codex/AGENTS.override.md or fallback AGENTS.md) followed by a root-to-leaf walk from the repository root to the current working directory—selecting at most one file per directory (AGENTS.override.md taking precedence over AGENTS.md) and concatenating them root-to-leaf so deeper directories override broader instructions, subject to a project byte cap (project_doc_max_bytes, defaulting to 32 KiB) where oversized earlier files can truncate deeper instructions.",
+      "source_ids": [
+        "S1",
+        "S2"
+      ]
+    },
+    {
+      "id": "C2",
+      "kind": "fact",
+      "text": "In Claude Code, persistent instructions are loaded across a multi-scope hierarchy—including Managed Policy, Project Memory (./CLAUDE.md or ./.claude/CLAUDE.md), modular Project Rules (./.claude/rules/*.md, which support optional YAML frontmatter paths scoping for conditional loading), User Memory (~/.claude/CLAUDE.md), and Project Local (./CLAUDE.local.md)—with CLAUDE.md serving as the primary native file that takes precedence over AGENTS.md when both exist, while AGENTS.md can be loaded as a configurable fallback or explicitly included via the @AGENTS.md import syntax.",
+      "source_ids": [
+        "S1",
+        "S3"
+      ]
+    },
+    {
+      "id": "C3",
+      "kind": "fact",
+      "text": "Under the Agent Skills specification (agentskills.io), SKILL.md implements three-stage progressive disclosure: at Discovery (startup), agents load only the YAML frontmatter name (max 64 chars, matching the parent directory) and description (max 1024 chars) metadata; at Activation (task match), the agent loads the full SKILL.md Markdown body; and at Execution, optional bundled directories (scripts/, references/, assets/) are read or executed only on demand.",
+      "source_ids": [
+        "S4"
+      ]
+    },
+    {
+      "id": "C4",
+      "kind": "fact",
+      "text": "Repository-resident instruction files (such as CLAUDE.md and AGENTS.md) function as soft prompt context loaded with the workspace rather than hard system-level security boundaries; opening or cloning an untrusted repository exposes coding agents to prompt injection via poisoned instruction files or repository content, so official guidance relies on workspace trust verification, explicit permission/deny controls (such as permissions.deny or deterministic tool hooks), network command approvals, and OS-level sandboxing rather than instruction text alone.",
+      "source_ids": [
+        "S2",
+        "S3",
+        "S5"
+      ]
+    },
+    {
+      "id": "C5",
+      "kind": "inference",
+      "text": "Because AGENTS.md, CLAUDE.md, and SKILL.md differ in discovery order, byte/context ceilings, and lazy-loading triggers while sharing the same untrusted-prompt security plane, multi-agent repositories that duplicate rules across files or rely on instruction files to enforce security policies face two compounding risks—silent rule drift or truncation across tools and false assurance against prompt injection—favoring a single canonical instruction source (such as AGENTS.md imported into CLAUDE.md), progressive skills or path-scoped rules for specialized workflows, and deterministic permission/sandbox controls for security enforcement.",
+      "source_ids": [
+        "S1",
+        "S2",
+        "S3",
+        "S4",
+        "S5"
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "id": "S1",
+      "title": "AGENTS.md Official Website",
+      "url": "https://agents.md/",
+      "accessed_at": "2026-12-01",
+      "published_at": null,
+      "supports": [
+        "C1",
+        "C2",
+        "C5"
+      ],
+      "note": "Primary specification homepage defining AGENTS.md as a simple, open Markdown format ('README for agents') for cross-agent project instructions. Living site without a single publication date."
+    },
+    {
+      "id": "S2",
+      "title": "OpenAI Codex CLI Official Repository",
+      "url": "https://github.com/openai/codex",
+      "accessed_at": "2026-12-01",
+      "published_at": null,
+      "supports": [
+        "C1",
+        "C4",
+        "C5"
+      ],
+      "note": "Primary repository documenting Codex CLI instruction discovery across global (~/.codex/), repository root, and nested directories, AGENTS.override.md precedence, the 32 KiB project_doc_max_bytes budget, and workspace trust requirements. Living repository."
+    },
+    {
+      "id": "S3",
+      "title": "Claude Code Documentation: Memory",
+      "url": "https://code.claude.com/docs/en/memory",
+      "accessed_at": "2026-12-01",
+      "published_at": null,
+      "supports": [
+        "C2",
+        "C4",
+        "C5"
+      ],
+      "note": "Official Claude Code documentation covering CLAUDE.md scope hierarchy, .claude/rules/*.md with path scoping, @import syntax, AGENTS.md fallback/interoperability behavior, and the distinction between soft prompt instructions and deterministic enforcement hooks. Living documentation page."
+    },
+    {
+      "id": "S4",
+      "title": "Agent Skills Specification",
+      "url": "https://agentskills.io/specification",
+      "accessed_at": "2026-12-01",
+      "published_at": null,
+      "supports": [
+        "C3",
+        "C5"
+      ],
+      "note": "Official Agent Skills open specification defining the skill directory layout (SKILL.md, scripts/, references/, assets/), required YAML frontmatter constraints (name, description), and three-stage progressive disclosure (Discovery, Activation, Execution). Living specification."
+    },
+    {
+      "id": "S5",
+      "title": "Claude Code Documentation: Security",
+      "url": "https://code.claude.com/docs/en/security",
+      "accessed_at": "2026-12-01",
+      "published_at": null,
+      "supports": [
+        "C4",
+        "C5"
+      ],
+      "note": "Official Claude Code security documentation detailing prompt-injection risks from untrusted repositories and external content, workspace trust dialogs, permission modes, permissions.deny rules, network command approvals, and OS-level sandboxing. Living documentation page."
+    }
+  ],
+  "unknowns": [
+    "Exact Claude Code CLI version number in which configurable AGENTS.md fallback settings (e.g., claude-md-or-agents-md) were introduced, and whether default behavior varies across enterprise managed policies.",
+    "Whether an empty AGENTS.override.md file consistently suppresses a sibling AGENTS.md across all OpenAI Codex CLI release versions.",
+    "Exact byte/token truncation thresholds and directory-walk precedence rules in third-party AGENTS.md consumers outside OpenAI Codex CLI (such as Cursor, Windsurf, or GitHub Copilot)."
+  ],
+  "limitations": [
+    "Findings are based on web-indexed official documentation summaries retrieved on 2026-12-01 rather than direct raw HTTP fetching or empirical CLI execution tests.",
+    "All five primary sources are living documentation or repository pages without fixed publication timestamps; instruction-discovery flags and default limits may evolve across CLI releases.",
+    "Scope is bounded to AGENTS.md, OpenAI Codex CLI, Claude Code, and the Agent Skills specification and does not exhaustively audit every IDE or agent harness in the ecosystem."
+  ],
+  "review": {
+    "reviewer": "independent-red-team-reviewer",
+    "verdict": "pass",
+    "checked_at": "2026-12-01",
+    "notes": "Independently verified C1–C5 against official documentation for AGENTS.md, OpenAI Codex CLI, Claude Code (memory and security), and the Agent Skills specification on 2026-12-01. All factual details—including Codex CLI's root-to-leaf walk, AGENTS.override.md precedence, and 32 KiB project_doc_max_bytes truncation cap; Claude Code's multi-scope CLAUDE.md/.claude/rules hierarchy, paths frontmatter, and configurable AGENTS.md fallback/@import behavior; Agent Skills' 64/1024-character frontmatter limits and three-stage progressive disclosure; and soft-prompt versus deterministic sandbox/deny security boundaries—align with primary sources. C5 is properly scoped as an inference, and methodology, unknowns, and limitations are accurately disclosed without overclaiming."
+  }
+}

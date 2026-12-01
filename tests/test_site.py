@@ -19,7 +19,7 @@ class SiteTest(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.out = Path(self.tmp.name) / 'site'
-        self.snapshot = {'generated_at': '2026-10-09T04:00:00Z', 'repository': 'mbabby/agent-research-commons', 'tasks': []}
+        self.snapshot = {'generated_at': '2026-10-09T04:00:00Z', 'repository': 'mbabby/arc-verify', 'tasks': []}
     def test_empty_site_has_working_relative_links_and_machine_entry(self):
         build(self.snapshot, [], self.out)
         for page in self.out.rglob('*.html'):
@@ -70,7 +70,7 @@ class SiteTest(unittest.TestCase):
 
     def test_challenge_share_card_points_to_a_built_asset_without_affecting_other_pages(self):
         build(self.snapshot, [], self.out)
-        base = 'https://mbabby.github.io/agent-research-commons/'
+        base = 'https://mbabby.github.io/arc-verify/'
         challenge = 'cases/preview-vs-source.html'
         asset = 'cases/preview-challenge-card.png'
         page = (self.out / challenge).read_text()
