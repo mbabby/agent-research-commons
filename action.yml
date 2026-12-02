@@ -28,14 +28,23 @@ runs:
   steps:
     - name: Run ARC Verify check
       shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+        INPUT_REPORT: ${{ inputs.report }}
+        INPUT_STRICT: ${{ inputs.strict }}
+        INPUT_CHECK_LINKS: ${{ inputs.check-links }}
+        INPUT_MAX_AGE: ${{ inputs.max-age }}
       run: |
-        ARGS=("${{ inputs.report }}")
-        if [ "${{ inputs.strict }}" = "true" ]; then ARGS+=("--strict"); fi
-        if [ "${{ inputs.check-links }}" = "true" ]; then ARGS+=("--check-links"); fi
-        if [ -n "${{ inputs.max-age }}" ]; then ARGS+=("--max-age" "${{ inputs.max-age }}"); fi
-        python3 "${{ github.action_path }}/arc/verify.py" check "${ARGS[@]}"
+        ARGS=("$INPUT_REPORT")
+        if [ "$INPUT_STRICT" = "true" ]; then ARGS+=("--strict"); fi
+        if [ "$INPUT_CHECK_LINKS" = "true" ]; then ARGS+=("--check-links"); fi
+        if [ -n "$INPUT_MAX_AGE" ]; then ARGS+=("--max-age" "$INPUT_MAX_AGE"); fi
+        python3 "$ACTION_PATH/arc/verify.py" check "${ARGS[@]}"
     - name: Write verification summary
       if: inputs.write-summary == 'true'
       shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+        INPUT_REPORT: ${{ inputs.report }}
       run: |
-        python3 "${{ github.action_path }}/arc/verify.py" render "${{ inputs.report }}" --format pr-comment >> "$GITHUB_STEP_SUMMARY"
+        python3 "$ACTION_PATH/arc/verify.py" render "$INPUT_REPORT" --format pr-comment >> "$GITHUB_STEP_SUMMARY"

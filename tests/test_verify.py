@@ -266,6 +266,14 @@ class VerifyCliTests(unittest.TestCase):
         self.assertIn('Draft line `L3`', out)
         self.assertIn('[PASS] C1 (L3)', out)
 
+    def test_github_action_passes_inputs_via_env_not_inline_interpolation(self):
+        text = (ROOT / 'action.yml').read_text(encoding='utf-8')
+        run_blocks = text.split('run: |')[1:]
+        self.assertTrue(run_blocks)
+        for block in run_blocks:
+            body = block.split('\n    - name:')[0]
+            self.assertNotIn('${{', body)
+
 
 if __name__ == '__main__':
     unittest.main()
