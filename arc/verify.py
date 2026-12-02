@@ -11,7 +11,7 @@ import html
 import json
 import re
 import sys
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlparse
@@ -630,6 +630,104 @@ def render_html(report, footer=True):
 '''
 
 
+def _parse_max_age_days(spec):
+    if spec is None:
+        return None
+    raw = str(spec).strip().lower()
+    if raw.endswith('d'):
+        raw = raw[:-1]
+    if not raw.isdigit() or int(raw) <= 0:
+        raise ValueError(f'Invalid --max-age value "{spec}" (expected positive integer days, e.g. 90d)')
+    return int(raw)
+
+
+def check_evidence_age(report, max_age_days, reference_date=None):
+    """Flag as_of or source accessed_at dates older than max_age_days."""
+    errors = []
+    if not isinstance(report, dict) or max_age_days is None:
+        return errors
+    today = reference_date or datetime.now(timezone.utc).date()
+
+    def check_date(field, value):
+        if not isinstance(value, str) or not value.strip():
+            return
+        try:
+            parsed = date.fromisoformat(value.strip()[:10])
+        except ValueError:
+            errors.append({'field': field, 'message': f'Cannot parse ISO date "{value}" for --max-age check'})
+            return
+        age = (today - parsed).days
+        if age > max_age_days:
+            errors.append({'field': field, 'message': f'Stale evidence: "{value}" is {age} days old (max allowed: {max_age_days}d)'})
+
+    check_date('as_of', report.get('as_of'))
+    for src in report.get('sources') or []:
+        if isinstance(src, dict) and isinstance(src.get('id'), str):
+            check_date(f'sources.{src["id"]}.accessed_at', src.get('accessed_at'))
+    return errors
+
+
+def annotate_draft(markdown_text, report):
+    """Produce a line-indexed revision checklist mapping verification findings back to draft.md."""
+    lines_in = markdown_text.splitlines()
+    sources = {s['id']: s for s in (report.get('sources') or []) if isinstance(s, dict) and s.get('id')}
+    review = report.get('review') if isinstance(report.get('review'), dict) else {}
+    verdict = review.get('verdict') or 'pending'
+    catches = _catches(report)
+
+    out = [
+        f'# Draft Revision Checklist: {report.get("title") or "Untitled"}',
+        '',
+        f'- Review verdict: `{verdict}` · As of: `{report.get("as_of") or "unset"}`',
+        '',
+    ]
+    if catches:
+        out += ['## Priority fixes (Red-team catches)', '']
+        for idx, item in enumerate(catches, start=1):
+            out += [
+                f'{idx}. **[RED-TEAM CATCH]**',
+                f'   - Before: {item["draft"]}',
+                f'   - Caught: {item["caught"]}',
+                f'   - Replace with: {item["fix"]}',
+            ]
+        out.append('')
+
+    out += ['## Line-by-line claim audit', '']
+    for claim in report.get('claims') or []:
+        if not isinstance(claim, dict):
+            continue
+        cid = claim.get('id', '?')
+        kind = claim.get('kind', 'inference')
+        sids = claim.get('source_ids') or []
+        line_ref = claim.get('line_ref') or ''
+        missing_dates = [sid for sid in sids if sid in sources and not (sources[sid].get('accessed_at') or '').strip()]
+        if kind == 'fact' and sids and not missing_dates and verdict == 'pass':
+            tag = '[PASS]'
+            hint = f'Backed by {", ".join(sids)}.'
+        elif not sids:
+            tag = '[NEED_SOURCE]' if kind == 'fact' else '[INFERENCE]'
+            hint = 'Add a verified primary source URL or explicitly phrase as an analytical inference/unknown.'
+        elif missing_dates:
+            tag = '[UNVERIFIED_SOURCE]'
+            hint = f'Open {", ".join(missing_dates)} to verify content and fill accessed_at (YYYY-MM-DD).'
+        else:
+            tag = '[PENDING_REVIEW]'
+            hint = f'Run isolated red-team review against {", ".join(sids)} before publishing.'
+
+        loc = f' ({line_ref})' if line_ref else ''
+        out.append(f'- **{tag} {cid}{loc}**: {claim.get("text", "")}')
+        if line_ref.startswith('L') and line_ref[1:].isdigit():
+            idx = int(line_ref[1:]) - 1
+            if 0 <= idx < len(lines_in):
+                out.append(f'  - Draft line `{line_ref}`: `{lines_in[idx].strip()[:140]}`')
+        out.append(f'  - Action: {hint}')
+
+    unknowns = report.get('unknowns') or []
+    if unknowns:
+        out += ['', '## Disclose before publishing (Unknowns)', ''] + [f'- {u}' for u in unknowns]
+    return '\n'.join(out).rstrip() + '\n'
+
+
 def _load_json(path):
     try:
         return json.loads(Path(path).read_text(encoding='utf-8'))
@@ -661,7 +759,13 @@ def parser():
     p_check.add_argument('--strict', action='store_true', help='Require a passing independent review block')
     p_check.add_argument('--check-links', action='store_true', help='Probe source URLs over HTTP to catch dead or 404 links')
     p_check.add_argument('--link-timeout', type=float, default=10.0, help='Per-URL HTTP timeout in seconds (default: 10)')
+    p_check.add_argument('--max-age', help='Fail if as_of or source accessed_at is older than N days (e.g. 90d)')
     p_check.add_argument('--json', action='store_true', dest='as_json', help='Emit machine-readable JSON result')
+
+    p_ann = sub.add_parser('annotate', help='Generate a line-by-line revision checklist mapping findings back to a Markdown draft')
+    p_ann.add_argument('draft', help='Original Markdown draft path')
+    p_ann.add_argument('report', help='Verification JSON path')
+    p_ann.add_argument('-o', '--output', help='Write checklist to file instead of stdout')
 
     p_render = sub.add_parser('render', help='Validate and render a report to Markdown, HTML, PR comment, or badge')
     p_render.add_argument('path', help='Report JSON file path')
@@ -697,6 +801,21 @@ def main(argv=None):
             print(f'Extracted {len(doc["claims"])} claims and {len(doc["sources"])} sources → {target}')
             return 0
 
+        if args.command == 'annotate':
+            draft_path = Path(args.draft)
+            if not draft_path.is_file():
+                raise ValueError(f'Draft file not found: {draft_path}')
+            report = _load_json(args.report)
+            checklist = annotate_draft(draft_path.read_text(encoding='utf-8'), report)
+            if args.output:
+                out = Path(args.output)
+                out.parent.mkdir(parents=True, exist_ok=True)
+                out.write_text(checklist, encoding='utf-8')
+                print(f'Wrote revision checklist → {out}')
+            else:
+                sys.stdout.write(checklist)
+            return 0
+
         report = _load_json(args.path)
         fixed_count = 0
         if args.command == 'check' and args.fix:
@@ -705,6 +824,8 @@ def main(argv=None):
                 Path(args.path).write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
 
         errors = validate_local_report(report, strict=args.strict)
+        if args.command == 'check' and args.max_age:
+            errors.extend(check_evidence_age(report, _parse_max_age_days(args.max_age)))
         if args.command == 'check' and args.check_links and not errors:
             errors.extend(check_source_links(report, timeout=args.link_timeout))
 

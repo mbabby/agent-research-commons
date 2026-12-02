@@ -42,7 +42,8 @@ Never let the drafting session self-approve `review.verdict = "pass"`. If the re
 Once the independent reviewer returns `pass`, run the hard gate and render:
 
 ```sh
-python3 scripts/verify.py check verify-report.json --fix --strict --check-links --json
+python3 scripts/verify.py check verify-report.json --fix --strict --check-links --max-age 90d --json
+python3 scripts/verify.py annotate draft.md verify-report.json -o revision-checklist.md
 python3 scripts/verify.py render verify-report.json --format html --output verify-report.html --strict
 # Also supports: --format md | pr-comment | badge (use --no-footer to omit attribution)
 ```

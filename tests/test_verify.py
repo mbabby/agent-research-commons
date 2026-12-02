@@ -8,6 +8,8 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from arc.site import ROOT, build
 from arc.verify import (
+    annotate_draft,
+    check_evidence_age,
     check_source_links,
     extract_from_markdown,
     fix_bidirectional_links,
@@ -239,6 +241,30 @@ class VerifyCliTests(unittest.TestCase):
         primary = (ROOT / 'arc/verify.py').read_text(encoding='utf-8')
         bundled = (ROOT / '.agents/skills/arc-verify/scripts/verify.py').read_text(encoding='utf-8')
         self.assertEqual(primary, bundled)
+
+    def test_max_age_flags_stale_dates_and_annotate_maps_draft_lines(self):
+        from datetime import date
+        doc = passing_report()
+        doc['as_of'] = '2025-01-01'
+        doc['sources'][0]['accessed_at'] = '2025-01-01'
+        stale = check_evidence_age(doc, 90, reference_date=date(2026, 12, 2))
+        fields = {e['field'] for e in stale}
+        self.assertIn('as_of', fields)
+        self.assertIn('sources.S1.accessed_at', fields)
+
+        draft = self.root / 'article.md'
+        draft.write_text('# Title\n\n- Line 3 claim backed by [Src](https://example.com/primary-source).\n', encoding='utf-8')
+        doc['claims'][0]['line_ref'] = 'L3'
+        doc['review']['catches'] = [{'draft': 'Old claim', 'caught': 'Spec changed', 'fix': 'Updated claim'}]
+        report_path = self.root / 'r.json'
+        report_path.write_text(json.dumps(doc), encoding='utf-8')
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            self.assertEqual(main(['annotate', str(draft), str(report_path)]), 0)
+        out = buf.getvalue()
+        self.assertIn('[RED-TEAM CATCH]', out)
+        self.assertIn('Draft line `L3`', out)
+        self.assertIn('[PASS] C1 (L3)', out)
 
 
 if __name__ == '__main__':

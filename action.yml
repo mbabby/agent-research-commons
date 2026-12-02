@@ -1,0 +1,41 @@
+name: 'ARC Verify Gate'
+description: 'Zero-dependency claim-evidence verification, dead-link probing, staleness check, and PR summary table for AI-drafted docs.'
+branding:
+  icon: 'check-circle'
+  color: 'green'
+inputs:
+  report:
+    description: 'Path to the ARC Verify JSON report file.'
+    required: true
+  strict:
+    description: 'Require a passing independent review block (true/false).'
+    required: false
+    default: 'true'
+  check-links:
+    description: 'Probe primary source URLs over HTTP to catch 404/dead links (true/false).'
+    required: false
+    default: 'false'
+  max-age:
+    description: 'Optional maximum evidence age in days (e.g. 90d).'
+    required: false
+    default: ''
+  write-summary:
+    description: 'Append the rendered PR summary table to GITHUB_STEP_SUMMARY (true/false).'
+    required: false
+    default: 'true'
+runs:
+  using: 'composite'
+  steps:
+    - name: Run ARC Verify check
+      shell: bash
+      run: |
+        ARGS=("${{ inputs.report }}")
+        if [ "${{ inputs.strict }}" = "true" ]; then ARGS+=("--strict"); fi
+        if [ "${{ inputs.check-links }}" = "true" ]; then ARGS+=("--check-links"); fi
+        if [ -n "${{ inputs.max-age }}" ]; then ARGS+=("--max-age" "${{ inputs.max-age }}"); fi
+        python3 "${{ github.action_path }}/arc/verify.py" check "${ARGS[@]}"
+    - name: Write verification summary
+      if: inputs.write-summary == 'true'
+      shell: bash
+      run: |
+        python3 "${{ github.action_path }}/arc/verify.py" render "${{ inputs.report }}" --format pr-comment >> "$GITHUB_STEP_SUMMARY"

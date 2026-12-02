@@ -65,13 +65,25 @@ pipx install git+https://github.com/mbabby/arc-verify.git
 arc-verify extract draft.md -o verify-report.json
 
 # 2. After opening sources (filling accessed_at / fact kinds) and running an independent review pass:
-arc-verify check verify-report.json --fix --strict --check-links --json
+arc-verify check verify-report.json --fix --strict --check-links --max-age 90d --json
 
-# 3. Export clean HTML, Markdown, GitHub PR comment table, or shields.io badge
+# 3. Map findings back to draft lines, or export HTML / GitHub PR comment / badge
+arc-verify annotate draft.md verify-report.json -o revision-checklist.md
 arc-verify render verify-report.json --format pr-comment --strict
 ```
 
 *(Prefer a one-off run without installing? Prefix any command with `uvx --from git+https://github.com/mbabby/arc-verify.git arc-verify ...`.)*
+
+### Option 3: Add to GitHub Actions (1-Step Team Gate)
+
+```yaml
+- uses: mbabby/arc-verify@main
+  with:
+    report: verify-report.json
+    strict: "true"
+    check-links: "true"
+    max-age: "90d"
+```
 
 ---
 
