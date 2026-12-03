@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0b1117"/>
+      <stop offset="100%" stop-color="#13242b"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#2dd4bf"/>
+      <stop offset="100%" stop-color="#38bdf8"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="108" fill="url(#bg)"/>
+  <rect x="10" y="10" width="492" height="492" rx="98" fill="none" stroke="#1f4950" stroke-width="6"/>
+  <!-- Shield outline -->
+  <path d="M256 88 L378 134 V242 C378 320 326 382 256 414 C186 382 134 320 134 242 V134 Z" fill="#10252a" stroke="url(#accent)" stroke-width="16" stroke-linejoin="round"/>
+  <!-- Bold Checkmark -->
+  <path d="M196 248 L238 290 L322 198" fill="none" stroke="url(#accent)" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- ARC label -->
+  <text x="256" y="466" text-anchor="middle" fill="#cbd5e1" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif" font-size="38" font-weight="800" letter-spacing="8">ARC</text>
+</svg>

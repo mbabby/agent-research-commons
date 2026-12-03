@@ -274,6 +274,18 @@ class VerifyCliTests(unittest.TestCase):
             body = block.split('\n    - name:')[0]
             self.assertNotIn('${{', body)
 
+    def test_claude_plugin_has_valid_512_png_icon(self):
+        import struct
+        manifest = json.loads((ROOT / '.claude-plugin/plugin.json').read_text(encoding='utf-8'))
+        icon_rel = manifest.get('icon')
+        self.assertTrue(icon_rel)
+        icon_path = (ROOT / icon_rel).resolve()
+        self.assertTrue(icon_path.is_file(), icon_path)
+        header = icon_path.read_bytes()[:24]
+        self.assertEqual(header[:8], b'\x89PNG\r\n\x1a\n')
+        width, height = struct.unpack('>II', header[16:24])
+        self.assertEqual((width, height), (512, 512))
+
 
 if __name__ == '__main__':
     unittest.main()

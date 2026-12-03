@@ -94,7 +94,7 @@ arc-verify render verify-report.json --format pr-comment --strict
 </p>
 
 1. **No server, no API key, no lock-in**: runs 100% locally using Python 3.9+ standard library (`scripts/verify.py` is bundled right inside the skill).
-2. **Hard gate (`--strict`)**: every factual claim must point to a real primary source URL, dead links fail `--check-links`, and the drafting session is forbidden from self-approving.
+2. **Schema & review-record gate (`--strict`)**: `--strict` checks that every factual claim cites a source URL and that a passing review record is present; `--check-links` probes whether cited URLs return HTTP `< 400`. The Skill workflow instructs using an isolated second session for red-teaming—format and link checks alone do not prove factual truth or cryptographic reviewer independence.
 3. **Shareable proof**: export a collapsible **GitHub PR review table** (`--format pr-comment`), a **standalone HTML audit** (`--format html`), or a **verification badge** (`--format badge`).
 
 ---

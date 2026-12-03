@@ -1,6 +1,7 @@
 {
   "name": "arc-verify",
   "version": "0.2.0",
+  "icon": "./.claude-plugin/icon.png",
   "description": "Zero-dependency local claim-evidence verification and independent red-team fact-check gate for AI-drafted specs, RFCs, and research.",
   "author": {
     "name": "mbabby",
